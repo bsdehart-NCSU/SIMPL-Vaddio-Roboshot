@@ -9,16 +9,18 @@ Programmer:
 Comments: This module provides unified RS-232 control for Vaddio RoboSHOT
           SDI, CAT-5, HDMI, HDBT, and NDI cameras. It does not support the
           RoboSHOT 30E-M (MS Teams) model.
+          v6.5: Added C2N-CAMIDJ joystick control functionality.
 */
 
 //================================================================================
 // COMPILER DIRECTIVES
 //================================================================================
-#SYMBOL_NAME "Vaddio RoboSHOT Unified RS232 Control v6.5"
-#HINT "Unified RS-232 control for most Vaddio RoboSHOT cameras."
+#SYMBOL_NAME "Vaddio RoboSHOT Unified RS232 C2N-CAMIDJ"
+#HINT "Unified RS-232 control for most Vaddio RoboSHOT cameras. Includes C2N-CAMIDJ support."
 #PRINT_TO_TRACE
 #ENABLE_STACK_CHECKING
 #CATEGORY "19" // Camera
+#HELP_PDF_FILE "Vaddio Roboshot C2N-CAMIDJ Serial Help File.pdf"
 
 
 //================================================================================
@@ -26,9 +28,10 @@ Comments: This module provides unified RS-232 control for Vaddio RoboSHOT
 //================================================================================
 #DEFINE_CONSTANT MAX_SERIAL_BUFFER_SIZE 255
 #DEFINE_CONSTANT MAX_COMMAND_SIZE       50
-#DEFINE_CONSTANT INITIAL_QUERY_DELAY_S  120     // Delay before first query
+#DEFINE_CONSTANT INITIAL_QUERY_DELAY_S  60     // Delay before first query
 #DEFINE_CONSTANT RESPONSE_TIMEOUT_HS    300     // 3 seconds response timeout
 #DEFINE_CONSTANT COMMAND_DELAY_MS       50      // 50ms delay after a command before a query
+#DEFINE_CONSTANT JOYSTICK_DEADBAND      512     // Deadband for joystick analog center
 
 // Vaddio Command Constants
 #DEFINE_CONSTANT CMD_TERMINATOR         "\xFF"
@@ -42,6 +45,24 @@ Comments: This module provides unified RS-232 control for Vaddio RoboSHOT
 #DEFINE_CONSTANT PRESET_ACTION_SET_TRISYNC          17 // 0x11
 #DEFINE_CONSTANT PRESET_ACTION_SET_SCENE            33 // 0x21
 #DEFINE_CONSTANT PRESET_ACTION_SET_TRISYNC_SCENE    49 // 0x31
+
+// CAMIDJ Mode Constants
+#DEFINE_CONSTANT MODE_FOCUS             0
+#DEFINE_CONSTANT MODE_IRIS              1
+#DEFINE_CONSTANT MODE_ZOOM_SPEED        2
+#DEFINE_CONSTANT MODE_PAN_SPEED         3
+#DEFINE_CONSTANT MODE_TILT_SPEED        4
+#DEFINE_CONSTANT MODE_PRESET_SPEED      5
+#DEFINE_CONSTANT MODE_AE_AUTO           6
+
+#DEFINE_CONSTANT MODE_NONE              99      // Represents the blank/inactive mode
+#DEFINE_CONSTANT MODE_TIMEOUT_HS        3000    // 30 seconds (3000 hundredths)
+#DEFINE_CONSTANT MODE_CHECK_INTERVAL_HS 100     // 1 second poll interval for the timeout checker
+
+// CAMIDJ Speed Constants
+#DEFINE_CONSTANT SPEED_SLOW             0
+#DEFINE_CONSTANT SPEED_FAST             1
+
 
 //================================================================================
 // INPUTS AND OUTPUTS
@@ -151,6 +172,20 @@ DIGITAL_INPUT  WB_Mode_Manual_trig;           DIGITAL_OUTPUT Is_WB_Mode_Manual_f
 DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  Query_All_Status_trig;         DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
 
+//-------------------- C2N-CAMIDJ Interface --------------------
+DIGITAL_INPUT  C2N_CAMIDJ_Focus_Button_trig;      DIGITAL_OUTPUT C2N_CAMIDJ_Focus_Button_Is_Active_fb; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  C2N_CAMIDJ_Zoom_Button_trig;       DIGITAL_OUTPUT C2N_CAMIDJ_Zoom_Button_Is_Active_fb; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  C2N_CAMIDJ_Pan_Button_trig;        DIGITAL_OUTPUT C2N_CAMIDJ_Pan_Button_Is_Active_fb; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  C2N_CAMIDJ_Tilt_Button_trig;       DIGITAL_OUTPUT C2N_CAMIDJ_Tilt_Button_Is_Active_fb; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  C2N_CAMIDJ_Iris_Auto_Button_trig;  DIGITAL_OUTPUT C2N_CAMIDJ_Iris_Auto_Button_Is_Active_fb; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  C2N_CAMIDJ_Iris_Manual_Button_trig;DIGITAL_OUTPUT C2N_CAMIDJ_Iris_Manual_Button_Is_Active_fb; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  C2N_CAMIDJ_Speed_Fast_trig;        DIGITAL_OUTPUT C2N_CAMIDJ_Speed_Fast_Is_Active_fb; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  C2N_CAMIDJ_Speed_Slow_trig;        DIGITAL_OUTPUT C2N_CAMIDJ_Speed_Slow_Is_Active_fb; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  _SKIP_;                            DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  C2N_CAMIDJ_Wheel_Clockwise_trig;   DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  C2N_CAMIDJ_Wheel_Counter_Clockwise_trig; DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  C2N_CAMIDJ_Wheel_Stopped_trig;     DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+
 //-------------------- ANALOG INPUTS / OUTPUTS --------------------
 ANALOG_INPUT   Pan_Speed_ain;                 ANALOG_OUTPUT  Pan_Position_fb; INTEGER_PARAMETER _SKIP_;
 ANALOG_INPUT   Tilt_Speed_ain;                ANALOG_OUTPUT  Tilt_Position_fb; INTEGER_PARAMETER _SKIP_;
@@ -162,7 +197,11 @@ ANALOG_INPUT   Tri_Sync_Speed_ain;            ANALOG_OUTPUT  Red_Gain_fb; INTEGE
 ANALOG_INPUT   Set_Zoom_Position_ain;         ANALOG_OUTPUT  Blue_Gain_fb; INTEGER_PARAMETER _SKIP_;
 ANALOG_INPUT   Set_Iris_Level_ain;            ANALOG_OUTPUT  Shutter_Level_fb; INTEGER_PARAMETER _SKIP_;
 ANALOG_INPUT   Focus_Speed_ain;               ANALOG_OUTPUT  Aperture_Level_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   _SKIP_;                        ANALOG_OUTPUT  Noise_Reduction_Level_fb; INTEGER_PARAMETER _SKIP_;
+ANALOG_INPUT   C2N_CAMIDJ_Speed_Adjust_ain;   ANALOG_OUTPUT  Noise_Reduction_Level_fb; INTEGER_PARAMETER _SKIP_;
+ANALOG_INPUT   C2N_CAMIDJ_Pan_ain;            ANALOG_OUTPUT  C2N_CAMIDJ_Display_aout; INTEGER_PARAMETER _SKIP_;
+ANALOG_INPUT   C2N_CAMIDJ_Tilt_ain;           ANALOG_OUTPUT  C2N_CAMIDJ_Display_Mode_aout; INTEGER_PARAMETER _SKIP_;
+ANALOG_INPUT   C2N_CAMIDJ_Zoom_ain;           ANALOG_OUTPUT  _SKIP_; INTEGER_PARAMETER _SKIP_;
+
 
 //-------------------- SERIAL INPUTS / OUTPUTS --------------------
 STRING_INPUT   _SKIP_;                        STRING_OUTPUT  Model_Name_fb$; INTEGER_PARAMETER _SKIP_;
@@ -176,7 +215,6 @@ STRING_OUTPUT  RS232_tx$; INTEGER_PARAMETER _SKIP_;
 // PARAMETERS
 //================================================================================
 INTEGER_PARAMETER Camera_ID;
-
 //================================================================================
 // GLOBAL VARIABLES
 //================================================================================
@@ -192,6 +230,32 @@ INTEGER g_bWaitingForResponse;
 STRING  g_sLastQuery[MAX_COMMAND_SIZE];
 STRING  g_sLastCommandPayload[MAX_COMMAND_SIZE];
 INTEGER g_bPresetRecallSent; // Flag to track when a preset recall has been sent
+
+// C2N-CAMIDJ State Variables
+Nonvolatile INTEGER g_bFirstRun;
+Nonvolatile INTEGER g_nCAMIDJ_Mode;      // 0=Focus, 1=Iris, etc.
+Nonvolatile INTEGER g_nCAMIDJ_SpeedMode; // 0=Slow, 1=Fast
+Nonvolatile INTEGER g_nPanSpeed_Slow, g_nPanSpeed_Fast;
+Nonvolatile INTEGER g_nTiltSpeed_Slow, g_nTiltSpeed_Fast;
+Nonvolatile INTEGER g_nZoomSpeed_Slow, g_nZoomSpeed_Fast;
+Nonvolatile INTEGER g_nFocusSpeed_Slow, g_nFocusSpeed_Fast;
+Nonvolatile INTEGER g_nIrisSpeed_Slow, g_nIrisSpeed_Fast;
+Nonvolatile INTEGER g_nPresetSpeed;
+
+// C2N-CAMIDJ Movement State (Volatile)
+INTEGER g_bPanTiltIsMoving;
+INTEGER g_bZoomIsMoving;
+INTEGER g_bWheelIsMoving;
+INTEGER g_bIsProcessingSpeedAdjust;
+INTEGER g_nTempNewValue;
+STRING  g_sTempCmd[10];
+INTEGER g_nTempIrisValue;
+INTEGER g_nPanPosition, g_nTiltPosition, g_nZoomPosition;
+INTEGER g_nLastPanSpeed, g_nLastTiltSpeed, g_nLastZoomSpeed;
+INTEGER g_nLastPanDir, g_nLastTiltDir, g_nLastZoomDir; // ZoomDir: 0=Stop, 1=In, 2=Out
+
+SIGNED_LONG_INTEGER g_lLastActivityTimestamp;
+SIGNED_LONG_INTEGER g_lMaxSignedLongInt;
 
 //================================================================================
 // PARAMETER PROPERTIES
@@ -222,7 +286,8 @@ STRING_FUNCTION FormatStringAsHex(STRING sIn)
     RETURN(sOut);
 }
 
-// This function clears the query tracking flags. It is called when a response is
+// This function clears the query tracking flags.
+// It is called when a response is
 // received or a timeout occurs.
 FUNCTION ClearPendingQueries()
 {
@@ -329,6 +394,269 @@ FUNCTION UpdatePresetModeFeedback()
     Is_Preset_Mode_PTZF_CCU_TriSync_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE);
 }
 
+// Manages all feedback LEDs and display for the C2N-CAMIDJ
+FUNCTION UpdateCAMIDJFeedback()
+{
+    INTEGER nDisplayValue;
+    nDisplayValue = 0;
+
+    // Default all mode LEDs to OFF before setting the active one
+    C2N_CAMIDJ_Zoom_Button_Is_Active_fb = 0;
+    C2N_CAMIDJ_Pan_Button_Is_Active_fb = 0;
+    C2N_CAMIDJ_Tilt_Button_Is_Active_fb = 0;
+    
+    // NOTE: C2N_CAMIDJ_Focus_Button_Is_Active_fb is now controlled by StartFocusLedFlash()
+
+    // Set Iris button feedback based on the camera's actual AE Mode state
+    C2N_CAMIDJ_Iris_Auto_Button_Is_Active_fb = Is_AE_Mode_Auto_fb;
+    C2N_CAMIDJ_Iris_Manual_Button_Is_Active_fb = !Is_AE_Mode_Auto_fb;
+    
+    // Set Speed Mode LED Feedback (Always On)
+    // The high or low speed LED will now always be lit based on the selected speed mode.
+    C2N_CAMIDJ_Speed_Fast_Is_Active_fb = (g_nCAMIDJ_SpeedMode = SPEED_FAST);
+    C2N_CAMIDJ_Speed_Slow_Is_Active_fb = (g_nCAMIDJ_SpeedMode = SPEED_SLOW);
+
+    // Set Display Mode and Value based on current mode
+    SWITCH (g_nCAMIDJ_Mode)
+    {
+        CASE (MODE_NONE):
+        {
+            C2N_CAMIDJ_Display_Mode_aout = 0; // Blank display '--'
+        }
+        CASE (MODE_AE_AUTO):
+        {
+            C2N_CAMIDJ_Display_Mode_aout = 0; // Blank display '--'
+        }
+        CASE (MODE_FOCUS):
+        {
+            C2N_CAMIDJ_Display_Mode_aout = 1; // Display "FC"
+        }
+        CASE (MODE_IRIS):
+        {
+            C2N_CAMIDJ_Display_Mode_aout = 9; // Display "AP" (Aperture)
+        }
+        CASE (MODE_ZOOM_SPEED):
+        {
+            C2N_CAMIDJ_Zoom_Button_Is_Active_fb = 1;
+            C2N_CAMIDJ_Display_Mode_aout = 4;
+            IF(g_nCAMIDJ_SpeedMode = SPEED_FAST) { nDisplayValue = MulDiv(g_nZoomSpeed_Fast - 1, 65535, 6); }
+            ELSE { nDisplayValue = MulDiv(g_nZoomSpeed_Slow - 1, 65535, 6); }
+            C2N_CAMIDJ_Display_aout = nDisplayValue;
+        }
+        CASE (MODE_PAN_SPEED):
+        {
+            C2N_CAMIDJ_Pan_Button_Is_Active_fb = 1;
+            C2N_CAMIDJ_Display_Mode_aout = 4;
+            IF(g_nCAMIDJ_SpeedMode = SPEED_FAST) { nDisplayValue = MulDiv(g_nPanSpeed_Fast - 1, 65535, 23); }
+            ELSE { nDisplayValue = MulDiv(g_nPanSpeed_Slow - 1, 65535, 23); }
+            C2N_CAMIDJ_Display_aout = nDisplayValue;
+        }
+        CASE (MODE_TILT_SPEED):
+        {
+            C2N_CAMIDJ_Tilt_Button_Is_Active_fb = 1;
+            C2N_CAMIDJ_Display_Mode_aout = 4;
+            IF(g_nCAMIDJ_SpeedMode = SPEED_FAST) { nDisplayValue = MulDiv(g_nTiltSpeed_Fast - 1, 65535, 19); }
+            ELSE { nDisplayValue = MulDiv(g_nTiltSpeed_Slow - 1, 65535, 19); }
+            C2N_CAMIDJ_Display_aout = nDisplayValue;
+        }
+    }
+    Print("UpdateCAMIDJFeedback: Mode=%d, SpeedMode=%d, DisplayMode Out=%d, DisplayValue Out=%d\n", g_nCAMIDJ_Mode, g_nCAMIDJ_SpeedMode, C2N_CAMIDJ_Display_Mode_aout, nDisplayValue);
+    Debug_fb$ = "CAMIDJ FB: M=" + ITOA(g_nCAMIDJ_Mode) + " SM=" + ITOA(g_nCAMIDJ_SpeedMode) + " DM=" + ITOA(C2N_CAMIDJ_Display_Mode_aout);
+}
+
+// Updates the timestamp for the last user activity to manage mode timeouts.
+FUNCTION UpdateActivityTimestamp()
+{
+    g_lLastActivityTimestamp = GetHSeconds();
+    Print("CAMIDJ Activity Timestamp Updated to %ld\n", g_lLastActivityTimestamp);
+    Debug_fb$ = "CAMIDJ: Activity Timestamp Updated.";
+}
+
+// A recurring check to see if the mode should time out.
+FUNCTION StartModeTimeoutChecker()
+{
+    WAIT(MODE_CHECK_INTERVAL_HS, Mode_Timeout_Checker) // Check every second
+    {
+        SIGNED_LONG_INTEGER nNow, nElapsed;
+        // Only check for timeout if a specific mode is active
+        IF (g_nCAMIDJ_Mode != MODE_NONE)
+        {
+            nNow = GetHSeconds();
+            nElapsed = nNow - g_lLastActivityTimestamp;
+
+            // Handle the GetHSeconds() timer wrapping around (every ~248 days)
+            IF (nNow < g_lLastActivityTimestamp)
+            {
+                nElapsed = (g_lMaxSignedLongInt - g_lLastActivityTimestamp) + nNow;
+            }
+
+            IF (nElapsed >= MODE_TIMEOUT_HS) // 30 seconds
+            {
+                // Timeout has occurred. Revert to default mode.
+                Debug_fb$ = "CAMIDJ: Mode timed out. Reverting to default.";
+                Print("CAMIDJ Mode Timed Out. Reverting.\n");
+                g_nCAMIDJ_Mode = MODE_NONE;
+                CALL UpdateCAMIDJFeedback();
+            }
+        }
+        
+        // Reschedule this function to run again to create the loop.
+        CALL StartModeTimeoutChecker();
+    }
+}
+
+FUNCTION StartFocusLedFlash()
+{
+    // This function creates a persistent loop to manage the focus LED flashing.
+    WAIT(50, Focus_Flasher_Loop) // Loop runs every 500ms
+    {
+        IF (Is_Auto_Focus_On_fb = 0)
+        {
+            // If camera is in MANUAL focus, flash the LED regardless of joystick mode.
+            C2N_CAMIDJ_Focus_Button_Is_Active_fb = !C2N_CAMIDJ_Focus_Button_Is_Active_fb;
+        }
+        ELSE
+        {
+            // If camera is in AUTO focus, the LED is solid ON only when the joystick is in Focus Mode.
+            C2N_CAMIDJ_Focus_Button_Is_Active_fb = (g_nCAMIDJ_Mode = MODE_FOCUS);
+        }
+        
+        // Reschedule this function to run again to create the loop.
+        CALL StartFocusLedFlash();
+    }
+}
+
+FUNCTION ProcessJoystickMovement()
+{
+    STRING sCmd[20];
+    // Local variables for current state
+    INTEGER nPan, nTilt, nZoom;
+    INTEGER nVaddioPanDir, nVaddioTiltDir, nZoomDir;
+    INTEGER nMaxPanSpeed, nMaxTiltSpeed, nMaxZoomSpeed;
+    INTEGER nCalcPanSpeed, nCalcTiltSpeed, nCalcZoomSpeed;
+                                                     
+	CALL ClearAllPresetFeedback();
+
+    Print("DEBUG: Joystick Movement Loop START\n");
+    Debug_fb$ = "CAMIDJ: Joystick Movement Started.";
+    WHILE (1)
+    {
+        // Read current joystick positions from globals
+        nPan = g_nPanPosition;
+        nTilt = g_nTiltPosition;
+        nZoom = g_nZoomPosition;
+
+        // Exit loop if joystick returns to center
+        IF (Abs(nPan - 32768) <= JOYSTICK_DEADBAND && Abs(nTilt - 32768) <= JOYSTICK_DEADBAND && Abs(nZoom - 32768) <= JOYSTICK_DEADBAND)
+        {
+            BREAK;
+        }
+
+        CALL UpdateActivityTimestamp(); // Keep mode active during movement
+
+        // --- Get Max Speeds for current mode ---
+        IF (g_nCAMIDJ_SpeedMode = SPEED_FAST) {
+            nMaxPanSpeed = g_nPanSpeed_Fast;
+            nMaxTiltSpeed = g_nTiltSpeed_Fast;
+            nMaxZoomSpeed = g_nZoomSpeed_Fast;
+        } ELSE {
+            nMaxPanSpeed = g_nPanSpeed_Slow;
+            nMaxTiltSpeed = g_nTiltSpeed_Slow;
+            nMaxZoomSpeed = g_nZoomSpeed_Slow;
+        }
+
+        // --- Calculate Current Pan/Tilt State ---
+        IF (nPan > (32768 + JOYSTICK_DEADBAND)) { nVaddioPanDir = 1; }
+        ELSE IF (nPan < (32768 - JOYSTICK_DEADBAND)) { nVaddioPanDir = 2; }
+        ELSE { nVaddioPanDir = 3; }
+
+        IF (nTilt < (32768 - JOYSTICK_DEADBAND)) { nVaddioTiltDir = 1; }
+        ELSE IF (nTilt > (32768 + JOYSTICK_DEADBAND)) { nVaddioTiltDir = 2; }
+        ELSE { nVaddioTiltDir = 3; }
+
+        nCalcPanSpeed = MulDiv(Abs(nPan - 32768), nMaxPanSpeed, 32767);
+        nCalcTiltSpeed = MulDiv(Abs(nTilt - 32768), nMaxTiltSpeed, 32767);
+
+        IF (nVaddioPanDir = 3) { nCalcPanSpeed = 0; }
+        IF (nVaddioTiltDir = 3) { nCalcTiltSpeed = 0; }
+
+        // --- Send Pan/Tilt Command ONLY IF State has Changed ---
+        IF (nCalcPanSpeed != g_nLastPanSpeed || nCalcTiltSpeed != g_nLastTiltSpeed || nVaddioPanDir != g_nLastPanDir || nVaddioTiltDir != g_nLastTiltDir)
+        {
+            MAKESTRING(sCmd, "\x06\x01%s%s%s%s", CHR(nCalcPanSpeed), CHR(nCalcTiltSpeed), CHR(nVaddioPanDir), CHR(nVaddioTiltDir));
+            CALL SendCommand(sCmd);
+            Debug_fb$ = "CAMIDJ: PT Cmd: " + FormatStringAsHex(sCmd);
+            
+            g_nLastPanSpeed = nCalcPanSpeed;
+            g_nLastTiltSpeed = nCalcTiltSpeed;
+            g_nLastPanDir = nVaddioPanDir;
+            g_nLastTiltDir = nVaddioTiltDir;
+        }
+
+        // --- Calculate Current Zoom State ---
+        nCalcZoomSpeed = MulDiv(Abs(nZoom - 32768), nMaxZoomSpeed, 32767);
+        // ** SWAPPED LOGIC FOR ZOOM DIRECTION **
+        IF (nZoom > (32768 + JOYSTICK_DEADBAND)) { nZoomDir = 2; }      // Set to Zoom Out
+        ELSE IF (nZoom < (32768 - JOYSTICK_DEADBAND)) { nZoomDir = 1; } // Set to Zoom In
+        ELSE { nZoomDir = 0; nCalcZoomSpeed = 0; }                        // Set to Stop
+
+        // --- Send Zoom Command ONLY IF State has Changed ---
+        IF (nCalcZoomSpeed != g_nLastZoomSpeed || nZoomDir != g_nLastZoomDir)
+        {
+            IF (nZoomDir = 1) { // Zoom In
+                MAKESTRING(sCmd, "\x04\x07%s", CHR(0x20 + nCalcZoomSpeed));
+            } ELSE IF (nZoomDir = 2) { // Zoom Out
+                MAKESTRING(sCmd, "\x04\x07%s", CHR(0x30 + nCalcZoomSpeed));
+            } ELSE { // Zoom Stop
+                sCmd = "\x04\x07\x00";
+            }
+            
+            CALL SendCommand(sCmd);
+            Debug_fb$ = "CAMIDJ: Zoom Cmd: " + FormatStringAsHex(sCmd);
+            // Update last known state
+            g_nLastZoomSpeed = nCalcZoomSpeed;
+            g_nLastZoomDir = nZoomDir;
+        }
+
+        DELAY(5); // Poll joystick position at ~20Hz
+    }
+
+    Debug_fb$ = "CAMIDJ: Joystick Centered. Sending Stop Commands.";
+    SendCommand("\x06\x01\x00\x00\x03\x03"); // Stop Pan/Tilt
+    DELAY(5);
+    SendCommand("\x04\x07\x00"); // Stop Zoom
+    
+    // Reset last known state to stopped
+    g_nLastPanSpeed = 0; g_nLastTiltSpeed = 0; g_nLastZoomSpeed = 0;
+    g_nLastPanDir = 3; g_nLastTiltDir = 3; g_nLastZoomDir = 0;
+}
+
+FUNCTION CheckJoystickMovement()
+{
+    // If a movement loop is not already running, start one.
+    // This debouncing flag prevents race conditions.
+    IF (g_bPanTiltIsMoving = 0)
+    {
+        g_bPanTiltIsMoving = 1; // Set flag to block re-entry
+        CALL ProcessJoystickMovement();
+        g_bPanTiltIsMoving = 0; // Clear flag when movement is complete
+    }
+}
+
+FUNCTION StartIrisRamp(INTEGER nDirection)
+{
+    STRING sCmd[10];
+
+    // This loop continues as long as the wheel is moving
+    WHILE (g_bWheelIsMoving = 1)
+    {
+        MAKESTRING(sCmd, "\x04\x0B%s", CHR(nDirection));
+        CALL SendCommand(sCmd);
+        Print("DEBUG: Iris Ramp Command Sent: %s\n", FormatStringAsHex(sCmd));
+        DELAY(50); // 500ms command rate max
+	}
+    Print("DEBUG: Iris Ramp Loop STOPPED\n");
+}
 
 // --- Feedback Processing Functions ---
 
@@ -361,14 +689,23 @@ FUNCTION UpdatePresetFeedback(INTEGER nPreset)
 FUNCTION ProcessPowerFeedback(STRING data) { IF (BYTE(data, 3) = 2) { Is_On_fb = 1; Is_Off_fb = 0; } ELSE IF (BYTE(data, 3) = 3) { Is_On_fb = 0; Is_Off_fb = 1; } }
 FUNCTION ProcessMuteFeedback(STRING data) { IF (BYTE(data, 3) = 2) { Video_Is_Muted_fb = 1; } ELSE { Video_Is_Muted_fb = 0; } }
 FUNCTION ProcessAutoFocusFeedback(STRING data) { IF (BYTE(data, 3) = 2) { Is_Auto_Focus_On_fb = 1; } ELSE { Is_Auto_Focus_On_fb = 0; } }
-FUNCTION ProcessAEFeedback(STRING data) { IF (BYTE(data, 3) = 0) { Is_AE_Mode_Auto_fb = 1; } ELSE { Is_AE_Mode_Auto_fb = 0; } }
+FUNCTION ProcessAEFeedback(STRING data) { 
+    IF (BYTE(data, 3) = 0) { Is_AE_Mode_Auto_fb = 1; } 
+    ELSE { Is_AE_Mode_Auto_fb = 0; }
+    CALL UpdateCAMIDJFeedback(); // Add this call
+}
 FUNCTION ProcessBacklightFeedback(STRING data) { IF (BYTE(data, 3) = 2) { Backlight_Is_On_fb = 1; } ELSE { Backlight_Is_On_fb = 0; } }
 FUNCTION ProcessWDRFeedback(STRING data) { IF (BYTE(data, 3) = 2) { WDR_Is_On_fb = 1; } ELSE { WDR_Is_On_fb = 0; } }
 FUNCTION ProcessHighSenseFeedback(STRING data) { IF (BYTE(data, 3) = 2) { Is_High_Sensitivity_On_fb = 1; } ELSE { Is_High_Sensitivity_On_fb = 0; } }
 FUNCTION ProcessPTPosFeedback(STRING data) { Pan_Position_fb = (BYTE(data, 4) * 4096) + (BYTE(data, 5) * 256) + (BYTE(data, 6) * 16) + BYTE(data, 7); Tilt_Position_fb = (BYTE(data, 8) * 4096) + (BYTE(data, 9) * 256) + (BYTE(data, 10) * 16) + BYTE(data, 11); }
 FUNCTION ProcessZoomPosFeedback(STRING data) { Zoom_Position_fb = (BYTE(data, 4) * 4096) + (BYTE(data, 5) * 256) + (BYTE(data, 6) * 16) + BYTE(data, 7); }
 FUNCTION ProcessFocusPosFeedback(STRING data) { Focus_Position_fb = (BYTE(data, 4) * 4096) + (BYTE(data, 5) * 256) + (BYTE(data, 6) * 16) + BYTE(data, 7); }
-FUNCTION ProcessIrisFeedback(STRING data) { Iris_Level_fb = (BYTE(data, 5) * 16) + BYTE(data, 6); }
+FUNCTION ProcessIrisFeedback(STRING data) 
+{ 
+    Iris_Level_fb = (BYTE(data, 5) * 16) + BYTE(data, 6); 
+    Print("DEBUG: Iris Feedback RX | New Iris Level: %d\n", Iris_Level_fb);
+    CALL UpdateCAMIDJFeedback(); // **CRITICAL** This updates the display.
+}
 FUNCTION ProcessGainFeedback(STRING data) { Gain_Level_fb = (BYTE(data, 5) * 16) + BYTE(data, 6); }
 FUNCTION ProcessRGainFeedback(STRING data) { Red_Gain_fb = (BYTE(data, 5) * 16) + BYTE(data, 6); }
 FUNCTION ProcessBGainFeedback(STRING data) { Blue_Gain_fb = (BYTE(data, 5) * 16) + BYTE(data, 6); }
@@ -421,14 +758,12 @@ FUNCTION ProcessIPAddressFeedback(STRING data)
 {
     STRING sFormattedIP[20];
     INTEGER o1, o2, o3, o4;
-
     // Based on log analysis, the IP address is encoded as single digits per byte,
     // starting from the 8th byte of the response packet (after the 90 50 49 50 00 00 00 header).
     o1 = (BYTE(data, 8) * 100) + (BYTE(data, 9) * 10) + BYTE(data, 10);
     o2 = (BYTE(data, 11) * 100) + (BYTE(data, 12) * 10) + BYTE(data, 13);
     o3 = (BYTE(data, 14) * 100) + (BYTE(data, 15) * 10) + BYTE(data, 16);
     o4 = (BYTE(data, 17) * 100) + (BYTE(data, 18) * 10) + BYTE(data, 19);
-
     // Format the final string with the requested zero-padding.
     MAKESTRING(sFormattedIP, "%d.%03d.%d.%d", o1, o2, o3, o4);
     IP_Address_fb$ = sFormattedIP;
@@ -447,7 +782,6 @@ FUNCTION ParseResponse(STRING sResponse)
         Debug_fb$ = "RX: ACK " + FormatStringAsHex(sResponse);
         // An ACK means a command was received. We don't clear pending queries here,
         // as we still expect a 0x50 completion message.
-
         // Check if the ACK is for a power command we just sent
         IF (g_sLastCommandPayload = "\x04\x00\x02") // Power On command
         {
@@ -465,7 +799,6 @@ FUNCTION ParseResponse(STRING sResponse)
     ELSE IF (nResponseType = 0x50)
     {
         // This is a "Completion" or "Inquiry Response" message.
-
         // --- Start of New Logic ---
         // A response of 90 51 FF is a generic completion message that does not contain data.
         // We must ignore it and wait for the actual data packet (e.g., 90 50 02 FF).
@@ -508,11 +841,6 @@ FUNCTION ParseResponse(STRING sResponse)
         // If we get here, it means we received a 0x50 message but it didn't match
         // any specific inquiry we sent. This is a generic "Completion" message.
         Debug_fb$ = "RX: Command Complete " + FormatStringAsHex(sResponse);
-        IF (g_bPresetRecallSent = 1)
-        {
-            g_bPresetRecallSent = 0; // Clear the flag so we don't do this again
-            CALL UpdatePresetFeedback(g_nRecalledPreset); // Emulate feedback
-        }
         // Since this was a simple completion, we can now clear the pending query flag.
         CALL ClearPendingQueries();
     }
@@ -554,6 +882,7 @@ FUNCTION DelayedInitialization()
     Print("Vaddio RoboSHOT Module Initialized.\n");
     CALL SendPresetSpeedCommand(Preset_Pan_Speed_ain, Preset_Tilt_Speed_ain, Preset_Zoom_Speed_ain);
     CALL QueryAllStatus();
+	CALL UpdateCAMIDJFeedback();
 }
 
 //================================================================================
@@ -571,7 +900,6 @@ PUSH Pan_Left_trig
 {
     STRING sCmd[10];
     INTEGER nPanSpeed, nTiltSpeed;
-
     // Default Speed Logic
     nPanSpeed = Pan_Speed_ain;
     nTiltSpeed = Tilt_Speed_ain;
@@ -688,7 +1016,6 @@ PUSH Zoom_In_trig
 {
     STRING sCmd[10];
     INTEGER nZoomSpeed;
-
     // Default Speed Logic
     nZoomSpeed = Zoom_Speed_ain;
     IF (nZoomSpeed = 0)
@@ -803,7 +1130,7 @@ FUNCTION SendPresetCommand(INTEGER nAction, INTEGER nPreset)
 
     IF (nAction = PRESET_ACTION_SET)
     {
-        finalAction = g_nPresetStoreAction; 
+        finalAction = g_nPresetStoreAction;
     }
     ELSE
     {
@@ -822,7 +1149,6 @@ FUNCTION SendPresetCommand(INTEGER nAction, INTEGER nPreset)
         tens = speed / 10;
         ones = speed MOD 10;
         encodedSpeed = (tens * 16) + ones;
-
         // Build the command with the correct action code (0x11), the static 0x01 flag,
         // and the specially encoded speed byte.
         sCmd = "\x04\x3F" + CHR(finalAction) + CHR(nPreset) + "\x01" + CHR(encodedSpeed);
@@ -844,22 +1170,22 @@ PUSH Store_Next_Preset_trig
 }
 
 // --- Expanded Preset Handlers ---
-PUSH Recall_Preset_0_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,0); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 0; CALL SendPresetCommand(PRESET_ACTION_RECALL,0); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_1_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,1); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 1; CALL SendPresetCommand(PRESET_ACTION_RECALL,1); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_2_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,2); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 2; CALL SendPresetCommand(PRESET_ACTION_RECALL,2); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_3_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,3); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 3; CALL SendPresetCommand(PRESET_ACTION_RECALL,3); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_4_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,4); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 4; CALL SendPresetCommand(PRESET_ACTION_RECALL,4); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_5_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,5); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 5; CALL SendPresetCommand(PRESET_ACTION_RECALL,5); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_6_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,6); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 6; CALL SendPresetCommand(PRESET_ACTION_RECALL,6); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_7_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,7); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 7; CALL SendPresetCommand(PRESET_ACTION_RECALL,7); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_8_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,8); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 8; CALL SendPresetCommand(PRESET_ACTION_RECALL,8); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_9_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,9); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 9; CALL SendPresetCommand(PRESET_ACTION_RECALL,9); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_10_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,10); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 10; CALL SendPresetCommand(PRESET_ACTION_RECALL,10); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_11_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,11); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 11; CALL SendPresetCommand(PRESET_ACTION_RECALL,11); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_12_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,12); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 12; CALL SendPresetCommand(PRESET_ACTION_RECALL,12); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_13_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,13); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 13; CALL SendPresetCommand(PRESET_ACTION_RECALL,13); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_14_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,14); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 14; CALL SendPresetCommand(PRESET_ACTION_RECALL,14); g_bPresetRecallSent = 1;} }
-PUSH Recall_Preset_15_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,15); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 15; CALL SendPresetCommand(PRESET_ACTION_RECALL,15); g_bPresetRecallSent = 1;} }
+PUSH Recall_Preset_0_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,0); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 0; CALL UpdatePresetFeedback(0); CALL SendPresetCommand(PRESET_ACTION_RECALL,0);} }
+PUSH Recall_Preset_1_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,1); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 1; CALL UpdatePresetFeedback(1); CALL SendPresetCommand(PRESET_ACTION_RECALL,1);} }
+PUSH Recall_Preset_2_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,2); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 2; CALL UpdatePresetFeedback(2); CALL SendPresetCommand(PRESET_ACTION_RECALL,2);} }
+PUSH Recall_Preset_3_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,3); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 3; CALL UpdatePresetFeedback(3); CALL SendPresetCommand(PRESET_ACTION_RECALL,3);} }
+PUSH Recall_Preset_4_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,4); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 4; CALL UpdatePresetFeedback(4); CALL SendPresetCommand(PRESET_ACTION_RECALL,4);} }
+PUSH Recall_Preset_5_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,5); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 5; CALL UpdatePresetFeedback(5); CALL SendPresetCommand(PRESET_ACTION_RECALL,5);} }
+PUSH Recall_Preset_6_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,6); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 6; CALL UpdatePresetFeedback(6); CALL SendPresetCommand(PRESET_ACTION_RECALL,6);} }
+PUSH Recall_Preset_7_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,7); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 7; CALL UpdatePresetFeedback(7); CALL SendPresetCommand(PRESET_ACTION_RECALL,7);} }
+PUSH Recall_Preset_8_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,8); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 8; CALL UpdatePresetFeedback(8); CALL SendPresetCommand(PRESET_ACTION_RECALL,8);} }
+PUSH Recall_Preset_9_trig  { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,9); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 9; CALL UpdatePresetFeedback(9); CALL SendPresetCommand(PRESET_ACTION_RECALL,9);} }
+PUSH Recall_Preset_10_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,10); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 10; CALL UpdatePresetFeedback(10); CALL SendPresetCommand(PRESET_ACTION_RECALL,10);} }
+PUSH Recall_Preset_11_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,11); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 11; CALL UpdatePresetFeedback(11); CALL SendPresetCommand(PRESET_ACTION_RECALL,11);} }
+PUSH Recall_Preset_12_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,12); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 12; CALL UpdatePresetFeedback(12); CALL SendPresetCommand(PRESET_ACTION_RECALL,12);} }
+PUSH Recall_Preset_13_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,13); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 13; CALL UpdatePresetFeedback(13); CALL SendPresetCommand(PRESET_ACTION_RECALL,13);} }
+PUSH Recall_Preset_14_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,14); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 14; CALL UpdatePresetFeedback(14); CALL SendPresetCommand(PRESET_ACTION_RECALL,14);} }
+PUSH Recall_Preset_15_trig { IF(g_bStoreModeActive=1){CALL SendPresetCommand(PRESET_ACTION_SET,15); g_bStoreModeActive=0; Store_Preset_Active_fb=0;} ELSE {g_nRecalledPreset = 15; CALL UpdatePresetFeedback(15); CALL SendPresetCommand(PRESET_ACTION_RECALL,15);} }
 
 PUSH Clear_Preset_0_trig  { CALL SendPresetCommand(PRESET_ACTION_RESET, 0); }
 PUSH Clear_Preset_1_trig  { CALL SendPresetCommand(PRESET_ACTION_RESET, 1); }
@@ -878,7 +1204,7 @@ PUSH Clear_Preset_13_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 13); }
 PUSH Clear_Preset_14_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 14); }
 PUSH Clear_Preset_15_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 15); }
 
-PUSH Preset_Mode_PTZF_Only_trig          { g_nPresetStoreAction = PRESET_ACTION_SET;               CALL UpdatePresetModeFeedback(); }
+PUSH Preset_Mode_PTZF_Only_trig          { g_nPresetStoreAction = PRESET_ACTION_SET;                 CALL UpdatePresetModeFeedback(); }
 PUSH Preset_Mode_PTZF_CCU_trig           { g_nPresetStoreAction = PRESET_ACTION_SET_SCENE;         CALL UpdatePresetModeFeedback(); }
 PUSH Preset_Mode_PTZF_TriSync_trig       { g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC;       CALL UpdatePresetModeFeedback(); }
 PUSH Preset_Mode_PTZF_CCU_TriSync_trig   { g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE; CALL UpdatePresetModeFeedback(); }
@@ -891,7 +1217,6 @@ CHANGE Preset_Pan_Speed_ain, Preset_Tilt_Speed_ain, Preset_Zoom_Speed_ain
         CALL SendPresetSpeedCommand(Preset_Pan_Speed_ain, Preset_Tilt_Speed_ain, Preset_Zoom_Speed_ain);
     }
 }
-
 
 PUSH AE_Mode_Auto_trig               { CALL SendCommand("\x04\x39\x00"); DELAY(COMMAND_DELAY_MS); CALL StartQuery("\x04\x39"); }
 PUSH AE_Mode_Manual_trig             { CALL SendCommand("\x04\x39\x03"); DELAY(COMMAND_DELAY_MS); CALL StartQuery("\x04\x39"); }
@@ -949,12 +1274,221 @@ PUSH Query_All_Status_trig
     CALL QueryAllStatus();
 }
 
+// C2N-CAMIDJ Handlers
+PUSH C2N_CAMIDJ_Iris_Auto_Button_trig     
+{ 
+    g_nCAMIDJ_Mode = MODE_AE_AUTO;
+    CALL UpdateActivityTimestamp();
+    Is_AE_Mode_Auto_fb = 1; // Emulated feedback for instant LED change
+    CALL UpdateCAMIDJFeedback();
+    CALL SendCommand("\x04\x39\x00"); // Send command to set AE Mode to Auto
+    Debug_fb$ = "CAMIDJ: Iris Auto Mode Activated";
+    DELAY(COMMAND_DELAY_MS); 
+    CALL StartQuery("\x04\x39"); // Query to confirm state
+}
+
+PUSH C2N_CAMIDJ_Iris_Manual_Button_trig
+{ 
+    g_nCAMIDJ_Mode = MODE_IRIS;
+    CALL UpdateActivityTimestamp();
+    Is_AE_Mode_Auto_fb = 0; // Emulated feedback for instant LED change
+    CALL UpdateCAMIDJFeedback(); // Update LEDs now
+    CALL SendCommand("\x04\x39\x03"); // Send command to set AE Mode to Manual
+    Debug_fb$ = "CAMIDJ: Iris Manual Mode Activated";
+    DELAY(COMMAND_DELAY_MS); 
+    CALL StartQuery("\x04\x4B"); // Query Iris level for display
+}
+
+PUSH C2N_CAMIDJ_Focus_Button_trig
+{
+    g_nCAMIDJ_Mode = MODE_FOCUS;
+    CALL UpdateActivityTimestamp();
+
+    // Toggle logic: check the current camera state and do the opposite.
+    IF (Is_Auto_Focus_On_fb = 1)
+    {
+        // If currently in AUTO, switch to MANUAL.
+        Debug_fb$ = "CAMIDJ: Set Manual Focus";
+        CALL SendCommand("\x04\x38\x03"); 
+    }
+    ELSE
+    {
+        // If currently in MANUAL, switch to AUTO.
+        Debug_fb$ = "CAMIDJ: Set Auto Focus";
+        CALL SendCommand("\x04\x38\x02");
+    }
+
+    // After sending the command, query the camera to get the updated status.
+    // The flashing/solid LED logic is now handled by the recurring StartFocusLedFlash() function.
+    DELAY(COMMAND_DELAY_MS);
+    CALL StartQuery("\x04\x38");
+    CALL UpdateCAMIDJFeedback();
+}
+
+PUSH C2N_CAMIDJ_Zoom_Button_trig 
+{ 
+    g_nCAMIDJ_Mode = MODE_ZOOM_SPEED; 
+    CALL UpdateActivityTimestamp();
+    CALL UpdateCAMIDJFeedback();
+}
+PUSH C2N_CAMIDJ_Pan_Button_trig 
+{ 
+    g_nCAMIDJ_Mode = MODE_PAN_SPEED; 
+    CALL UpdateActivityTimestamp();
+    CALL UpdateCAMIDJFeedback();
+}
+PUSH C2N_CAMIDJ_Tilt_Button_trig 
+{ 
+    g_nCAMIDJ_Mode = MODE_TILT_SPEED; 
+    CALL UpdateActivityTimestamp();
+    CALL UpdateCAMIDJFeedback();
+}
+PUSH C2N_CAMIDJ_Speed_Fast_trig 
+{ 
+    g_nCAMIDJ_SpeedMode = SPEED_FAST; 
+    CALL UpdateCAMIDJFeedback();
+}
+PUSH C2N_CAMIDJ_Speed_Slow_trig 
+{ 
+    g_nCAMIDJ_SpeedMode = SPEED_SLOW; 
+    CALL UpdateCAMIDJFeedback();
+}
+PUSH C2N_CAMIDJ_Wheel_Clockwise_trig
+{
+    IF (g_bWheelIsMoving = 1) { RETURN; }
+
+    g_bWheelIsMoving = 1;
+    CALL UpdateActivityTimestamp();
+
+    IF (g_nCAMIDJ_Mode = MODE_FOCUS) {
+        CALL SendCommand("\x04\x08\x02"); // Focus Far (single command)
+        Debug_fb$ = "CAMIDJ: Wheel CW - Focus Far";
+    }
+    ELSE IF (g_nCAMIDJ_Mode = MODE_IRIS) {
+        // Call the ramping function for Iris Down (direction 3)
+        CALL StartIrisRamp(3);
+        Debug_fb$ = "CAMIDJ: Wheel CW - Start Iris Ramp Down";
+    }
+}
+PUSH C2N_CAMIDJ_Wheel_Counter_Clockwise_trig
+{
+    IF (g_bWheelIsMoving = 1) { RETURN; }
+
+    g_bWheelIsMoving = 1;
+    CALL UpdateActivityTimestamp();
+
+    IF (g_nCAMIDJ_Mode = MODE_FOCUS) {
+        CALL SendCommand("\x04\x08\x03"); // Focus Near (single command)
+        Debug_fb$ = "CAMIDJ: Wheel CCW - Focus Near";
+    }
+    ELSE IF (g_nCAMIDJ_Mode = MODE_IRIS) {
+        // Call the ramping function for Iris Up (direction 2)
+        CALL StartIrisRamp(2);
+        Debug_fb$ = "CAMIDJ: Wheel CCW - Start Iris Ramp Up";
+    }
+}
+PUSH C2N_CAMIDJ_Wheel_Stopped_trig
+{
+    g_bWheelIsMoving = 0;
+
+    // If we were in a speed adjustment mode, force a feedback update
+    // to ensure the display shows the final, correct value.
+    IF (g_nCAMIDJ_Mode = MODE_PAN_SPEED || g_nCAMIDJ_Mode = MODE_TILT_SPEED || g_nCAMIDJ_Mode = MODE_ZOOM_SPEED)
+    {
+        Print("DEBUG: Wheel Stopped | Forcing feedback update for speed mode.\n");
+        CALL UpdateCAMIDJFeedback();
+    }
+
+    // Also send a focus stop command if we were in focus mode
+    IF (g_nCAMIDJ_Mode = MODE_FOCUS) 
+    {
+        CALL SendCommand("\x04\x08\x00"); 
+    }
+}
+        
+CHANGE C2N_CAMIDJ_Speed_Adjust_ain
+{
+    // Debounce the wheel adjustment
+    IF (g_bIsProcessingSpeedAdjust = 0)
+    {
+        g_bIsProcessingSpeedAdjust = 1;
+        WAIT(5) // 50ms debounce time
+        {
+            // ** ADD THIS CHECK **
+            // Only process the new value if it came from the wheel actually moving.
+            // This prevents the feedback loop from the High/Low speed buttons.
+            IF (g_bWheelIsMoving = 1)
+            {
+                g_nTempNewValue = C2N_CAMIDJ_Speed_Adjust_ain;
+                
+                SWITCH(g_nCAMIDJ_Mode)
+                {
+                    CASE (MODE_PAN_SPEED):
+                    {
+                        IF(g_nCAMIDJ_SpeedMode = SPEED_FAST) {
+                            g_nPanSpeed_Fast = MulDiv(g_nTempNewValue, 23, 65535) + 1;
+                            IF (g_nPanSpeed_Fast < g_nPanSpeed_Slow) { g_nPanSpeed_Slow = g_nPanSpeed_Fast; }
+                        } ELSE {
+                            g_nPanSpeed_Slow = MulDiv(g_nTempNewValue, 23, 65535) + 1;
+                            IF (g_nPanSpeed_Slow > g_nPanSpeed_Fast) { g_nPanSpeed_Fast = g_nPanSpeed_Slow; }
+                        }
+                    }
+                    CASE (MODE_TILT_SPEED):
+                    {
+                        IF(g_nCAMIDJ_SpeedMode = SPEED_FAST) {
+                            g_nTiltSpeed_Fast = MulDiv(g_nTempNewValue, 19, 65535) + 1;
+                            IF (g_nTiltSpeed_Fast < g_nTiltSpeed_Slow) { g_nTiltSpeed_Slow = g_nTiltSpeed_Fast; }
+                        } ELSE {
+                            g_nTiltSpeed_Slow = MulDiv(g_nTempNewValue, 19, 65535) + 1;
+                            IF (g_nTiltSpeed_Slow > g_nTiltSpeed_Fast) { g_nTiltSpeed_Fast = g_nTiltSpeed_Slow; }
+                        }
+                    }
+                    CASE (MODE_ZOOM_SPEED):
+                    {
+                        IF(g_nCAMIDJ_SpeedMode = SPEED_FAST) {
+                            g_nZoomSpeed_Fast = MulDiv(g_nTempNewValue, 6, 65535) + 1;
+                            IF (g_nZoomSpeed_Fast < g_nZoomSpeed_Slow) { g_nZoomSpeed_Slow = g_nZoomSpeed_Fast; }
+                        } ELSE {
+                            g_nZoomSpeed_Slow = MulDiv(g_nTempNewValue, 6, 65535) + 1;
+                            IF (g_nZoomSpeed_Slow > g_nZoomSpeed_Fast) { g_nZoomSpeed_Fast = g_nZoomSpeed_Slow; }
+                        }
+                    }
+                }
+            }
+            g_bIsProcessingSpeedAdjust = 0; // Re-arm for next adjustment
+        }
+    }
+}
+
+CHANGE C2N_CAMIDJ_Pan_ain
+{
+    IF (g_bInitialized = 1) {
+        g_nPanPosition = C2N_CAMIDJ_Pan_ain;
+        CALL CheckJoystickMovement();
+    }
+}
+
+CHANGE C2N_CAMIDJ_Tilt_ain
+{
+    IF (g_bInitialized = 1) {
+        g_nTiltPosition = C2N_CAMIDJ_Tilt_ain;
+        CALL CheckJoystickMovement();
+    }
+}
+
+CHANGE C2N_CAMIDJ_Zoom_ain
+{
+    IF (g_bInitialized = 1) {
+        g_nZoomPosition = C2N_CAMIDJ_Zoom_ain;
+        CALL CheckJoystickMovement();
+    }
+}
+
 CHANGE RS232_rx$
 {
     STRING sLine[MAX_SERIAL_BUFFER_SIZE];
     STRING sFullLine[MAX_SERIAL_BUFFER_SIZE];
     INTEGER nLineLen;
-
     WHILE(1)
     {
         sLine = REMOVE(CMD_TERMINATOR, RS232_rx$);
@@ -971,7 +1505,6 @@ CHANGE RS232_rx$
     }
 }
 
-
 //================================================================================
 // MAIN FUNCTION
 //================================================================================
@@ -986,7 +1519,47 @@ FUNCTION MAIN()
     Store_Preset_Active_fb = 0;
     g_nCurrentPreset = -1; 
 	g_sLastCommandPayload = "";
-    CALL ClearPendingQueries(); 
+    CALL ClearPendingQueries();
+
+    // Initialize CAMIDJ variables
+    IF (g_bFirstRun = 0)
+    {
+        g_bFirstRun = 1;
+        // Speeds initialized to ~40% (Slow) and ~60% (Fast) of their respective ranges
+        g_nPanSpeed_Slow = 10; g_nPanSpeed_Fast = 14; 
+        g_nTiltSpeed_Slow = 8; g_nTiltSpeed_Fast = 12;
+        g_nZoomSpeed_Slow = 3; g_nZoomSpeed_Fast = 4;
+        g_nFocusSpeed_Slow = 3; g_nFocusSpeed_Fast = 5;
+        g_nIrisSpeed_Slow = 3; g_nIrisSpeed_Fast = 5;
+    }
+    
+    // Volatile CAMIDJ state initialization
+    g_nCAMIDJ_Mode = MODE_NONE;      // Start in default/blank mode per requirements
+    g_nCAMIDJ_SpeedMode = SPEED_SLOW; // Start in slow speed mode per requirements
+    g_bWheelIsMoving = 0;
+    g_bPanTiltIsMoving = 0;
+    g_bZoomIsMoving = 0;
+	g_bIsProcessingSpeedAdjust = 0;
+
+    g_nLastPanSpeed = 0;
+    g_nLastTiltSpeed = 0;
+    g_nLastZoomSpeed = 0;
+    g_nLastPanDir = 3;
+    g_nLastTiltDir = 3;
+    g_nLastZoomDir = 0;
+
+    // Initialize joystick positions to a known "centered" state
+    g_nPanPosition = 32768;
+    g_nTiltPosition = 32768;
+    g_nZoomPosition = 32768;
+    
+    // New timeout logic variables
+    g_lLastActivityTimestamp = 0;
+    g_lMaxSignedLongInt = 2147483647;
+
+    // Start recurring check loops
+    CALL StartModeTimeoutChecker();
+    CALL StartFocusLedFlash();
 
     // Check initial state of mode triggers first
     IF (Preset_Mode_PTZF_CCU_TriSync_trig = 1)
