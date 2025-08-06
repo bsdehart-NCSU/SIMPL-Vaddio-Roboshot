@@ -1,0 +1,819 @@
+/*******************************************************************************************
+  SIMPL+ Module Information
+*******************************************************************************************/
+/*
+Dealer Name: NC State DELTA
+System Name: Vaddio RoboSHOT Unified Telnet Control
+Programmer: Brandon DeHart / Gemini 2.5 Pro
+Comments: This module provides unified Telnet control for Vaddio RoboSHOT
+          SDI, HDMI, HDBT, and NDI cameras.
+v1.0 - Initial release
+*/
+
+//================================================================================
+// COMPILER DIRECTIVES
+//================================================================================
+#SYMBOL_NAME "Vaddio RoboSHOT Unified Telnet v1.0"
+#HINT "Unified Telnet control for most Vaddio RoboSHOT cameras."
+#PRINT_TO_TRACE
+#ENABLE_STACK_CHECKING
+#CATEGORY "19" // Camera
+#HELP_PDF_FILE "Vaddio RoboSHOT IP Help File.pdf"
+
+//================================================================================
+// CONSTANTS
+//================================================================================
+#DEFINE_CONSTANT MAX_SERIAL_BUFFER_SIZE 255
+#DEFINE_CONSTANT MAX_COMMAND_SIZE       50
+#DEFINE_CONSTANT RESPONSE_TIMEOUT_HS    300     // 3 seconds response timeout
+#DEFINE_CONSTANT COMMAND_DELAY_MS       50      // 50ms delay after a command before a query
+
+// Telnet Command Terminator
+#DEFINE_CONSTANT TELNET_TERMINATOR      "\x0D\x0A"
+#DEFINE_CONSTANT CR                     "\x0D"
+
+// Login State Constants
+#DEFINE_CONSTANT LOGIN_STEP_WAIT_FOR_LOGIN    0
+#DEFINE_CONSTANT LOGIN_STEP_WAIT_FOR_PASS     1
+#DEFINE_CONSTANT LOGIN_STEP_WAIT_FOR_PROMPT   2
+#DEFINE_CONSTANT LOGIN_STEP_COMPLETE          3
+
+// Preset Store Actions
+#DEFINE_CONSTANT PRESET_ACTION_SET                  0
+#DEFINE_CONSTANT PRESET_ACTION_SET_SCENE            1
+#DEFINE_CONSTANT PRESET_ACTION_SET_TRISYNC          2
+#DEFINE_CONSTANT PRESET_ACTION_SET_TRISYNC_SCENE    3
+
+// Query State Constants
+#DEFINE_CONSTANT QUERY_NONE                 0
+#DEFINE_CONSTANT QUERY_STANDBY                  1
+#DEFINE_CONSTANT QUERY_FOCUS_MODE               2
+#DEFINE_CONSTANT QUERY_PAN_POS                  3
+#DEFINE_CONSTANT QUERY_TILT_POS                 4
+#DEFINE_CONSTANT QUERY_ZOOM_POS                 5
+#DEFINE_CONSTANT QUERY_AE_MODE                  6
+#DEFINE_CONSTANT QUERY_IRIS                     7
+#DEFINE_CONSTANT QUERY_GAIN                     8
+#DEFINE_CONSTANT QUERY_R_GAIN                   9
+#DEFINE_CONSTANT QUERY_B_GAIN                   10
+#DEFINE_CONSTANT QUERY_DETAIL                   11
+#DEFINE_CONSTANT QUERY_WB_MODE                  12
+#DEFINE_CONSTANT QUERY_BACKLIGHT                13
+#DEFINE_CONSTANT QUERY_WDR                      14
+#DEFINE_CONSTANT QUERY_VERSION                  15
+#DEFINE_CONSTANT QUERY_NETWORK_SETTINGS         16
+
+//================================================================================
+// INPUTS AND OUTPUTS
+//================================================================================
+
+//-------------------- DIGITAL INPUTS / OUTPUTS --------------------
+DIGITAL_INPUT  Power_On_trig;                 DIGITAL_OUTPUT Is_On_fb;
+DIGITAL_INPUT  Power_Off_trig;                DIGITAL_OUTPUT Is_Off_fb;
+DIGITAL_INPUT  Video_Mute_On_trig;            DIGITAL_OUTPUT Video_Is_Muted_fb;
+DIGITAL_INPUT  Video_Mute_Off_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Video_Mute_Toggle_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Pan_Left_trig;                 DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Pan_Right_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Tilt_Up_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Tilt_Down_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Pan_Tilt_Stop_trig;            DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Go_Home_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Zoom_In_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Zoom_Out_trig;                 DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Zoom_Stop_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Set_Zoom_Position_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Auto_Focus_On_trig;            DIGITAL_OUTPUT Is_Auto_Focus_On_fb;
+DIGITAL_INPUT  Auto_Focus_Off_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Auto_Focus_Toggle_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Trigger_One_Push_Focus_trig;   DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Focus_Far_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Focus_Near_trig;               DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Focus_Stop_trig;               DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Store_Next_Preset_trig;        DIGITAL_OUTPUT Store_Preset_Active_fb;
+DIGITAL_INPUT  Recall_Preset_0_trig;          DIGITAL_OUTPUT Preset_0_Active_fb;
+DIGITAL_INPUT  Recall_Preset_1_trig;          DIGITAL_OUTPUT Preset_1_Active_fb;
+DIGITAL_INPUT  Recall_Preset_2_trig;          DIGITAL_OUTPUT Preset_2_Active_fb;
+DIGITAL_INPUT  Recall_Preset_3_trig;          DIGITAL_OUTPUT Preset_3_Active_fb;
+DIGITAL_INPUT  Recall_Preset_4_trig;          DIGITAL_OUTPUT Preset_4_Active_fb;
+DIGITAL_INPUT  Recall_Preset_5_trig;          DIGITAL_OUTPUT Preset_5_Active_fb;
+DIGITAL_INPUT  Recall_Preset_6_trig;          DIGITAL_OUTPUT Preset_6_Active_fb;
+DIGITAL_INPUT  Recall_Preset_7_trig;          DIGITAL_OUTPUT Preset_7_Active_fb;
+DIGITAL_INPUT  Recall_Preset_8_trig;          DIGITAL_OUTPUT Preset_8_Active_fb;
+DIGITAL_INPUT  Recall_Preset_9_trig;          DIGITAL_OUTPUT Preset_9_Active_fb;
+DIGITAL_INPUT  Recall_Preset_10_trig;         DIGITAL_OUTPUT Preset_10_Active_fb;
+DIGITAL_INPUT  Recall_Preset_11_trig;         DIGITAL_OUTPUT Preset_11_Active_fb;
+DIGITAL_INPUT  Recall_Preset_12_trig;         DIGITAL_OUTPUT Preset_12_Active_fb;
+DIGITAL_INPUT  Recall_Preset_13_trig;         DIGITAL_OUTPUT Preset_13_Active_fb;
+DIGITAL_INPUT  Recall_Preset_14_trig;         DIGITAL_OUTPUT Preset_14_Active_fb;
+DIGITAL_INPUT  Recall_Preset_15_trig;         DIGITAL_OUTPUT Preset_15_Active_fb;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_0_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_1_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_2_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_3_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_4_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_5_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_6_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_7_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_8_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_9_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_10_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_11_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_12_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_13_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_14_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_15_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Preset_Mode_PTZF_Only_trig;    DIGITAL_OUTPUT Is_Preset_Mode_PTZF_Only_fb;
+DIGITAL_INPUT  Preset_Mode_PTZF_CCU_trig;     DIGITAL_OUTPUT Is_Preset_Mode_PTZF_CCU_fb;
+DIGITAL_INPUT  Preset_Mode_PTZF_TriSync_trig; DIGITAL_OUTPUT Is_Preset_Mode_PTZF_TriSync_fb;
+DIGITAL_INPUT  Preset_Mode_PTZF_CCU_TriSync_trig; DIGITAL_OUTPUT Is_Preset_Mode_PTZF_CCU_TriSync_fb;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  AE_Mode_Auto_trig;             DIGITAL_OUTPUT Is_AE_Mode_Auto_fb;
+DIGITAL_INPUT  AE_Mode_Manual_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Backlight_On_trig;             DIGITAL_OUTPUT Backlight_Is_On_fb;
+DIGITAL_INPUT  Backlight_Off_trig;            DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  WDR_On_trig;                   DIGITAL_OUTPUT WDR_Is_On_fb;
+DIGITAL_INPUT  WDR_Off_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  High_Sensitivity_On_trig;      DIGITAL_OUTPUT Is_High_Sensitivity_On_fb;
+DIGITAL_INPUT  High_Sensitivity_Off_trig;     DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_Off_trig;      DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_1_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_2_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_3_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_4_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_5_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Iris_Up_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Iris_Down_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Iris_Reset_trig;               DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Set_Iris_Level_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Gain_Up_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Gain_Down_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Gain_Reset_trig;               DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Aperture_Up_trig;              DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Aperture_Down_trig;            DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Shutter_Up_trig;               DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Shutter_Down_trig;             DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Tally_On_trig;                 DIGITAL_OUTPUT Is_Tally_On_fb;
+DIGITAL_INPUT  Tally_Off_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Trigger_One_Push_WB_Calibrate_trig; DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  WB_Mode_Auto_trig;             DIGITAL_OUTPUT Is_WB_Mode_Auto_fb;
+DIGITAL_INPUT  WB_Mode_Indoor_trig;           DIGITAL_OUTPUT Is_WB_Mode_Indoor_fb;
+DIGITAL_INPUT  WB_Mode_Outdoor_trig;          DIGITAL_OUTPUT Is_WB_Mode_Outdoor_fb;
+DIGITAL_INPUT  WB_Mode_One_Push_trig;         DIGITAL_OUTPUT Is_WB_Mode_One_Push_fb;
+DIGITAL_INPUT  WB_Mode_Manual_trig;           DIGITAL_OUTPUT Is_WB_Mode_Manual_fb;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Query_All_Status_trig;         DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Is_Connected_fb;               DIGITAL_OUTPUT Is_Logged_In_fb;
+
+//-------------------- ANALOG INPUTS / OUTPUTS --------------------
+ANALOG_INPUT   Pan_Speed_ain;                 ANALOG_OUTPUT  Pan_Position_fb;
+ANALOG_INPUT   Tilt_Speed_ain;                ANALOG_OUTPUT  Tilt_Position_fb;
+ANALOG_INPUT   Zoom_Speed_ain;                ANALOG_OUTPUT  Zoom_Position_fb;
+ANALOG_INPUT   Preset_Pan_Speed_ain;          ANALOG_OUTPUT  Focus_Position_fb;
+ANALOG_INPUT   Preset_Tilt_Speed_ain;         ANALOG_OUTPUT  Iris_Level_fb;
+ANALOG_INPUT   Preset_Zoom_Speed_ain;         ANALOG_OUTPUT  Gain_Level_fb;
+ANALOG_INPUT   Tri_Sync_Speed_ain;            ANALOG_OUTPUT  Red_Gain_fb;
+ANALOG_INPUT   Set_Zoom_Position_ain;         ANALOG_OUTPUT  Blue_Gain_fb;
+ANALOG_INPUT   Set_Iris_Level_ain;            ANALOG_OUTPUT  Shutter_Level_fb;
+ANALOG_INPUT   Focus_Speed_ain;               ANALOG_OUTPUT  Aperture_Level_fb;
+ANALOG_INPUT   _SKIP_;                        ANALOG_OUTPUT  Noise_Reduction_Level_fb;
+
+
+//-------------------- SERIAL INPUTS / OUTPUTS --------------------
+STRING_INPUT   _SKIP_;                        STRING_OUTPUT  Model_Name_fb$;
+STRING_INPUT   _SKIP_;                        STRING_OUTPUT  IP_Address_fb$;
+STRING_INPUT   _SKIP_;                        STRING_OUTPUT  Debug_fb$;
+STRING_INPUT   _SKIP_;                        STRING_OUTPUT  _SKIP_;
+BUFFER_INPUT   From_Camera_rx$[MAX_SERIAL_BUFFER_SIZE];
+STRING_OUTPUT  To_Camera_tx$;
+
+//================================================================================
+// PARAMETERS
+//================================================================================
+STRING_PARAMETER Username_param[32];
+STRING_PARAMETER Password_param[32];
+
+//================================================================================
+// GLOBAL VARIABLES
+//================================================================================
+INTEGER g_bInitialized, g_bLoginInProgress, g_bLoggedIn, g_nLoginStep;
+INTEGER g_bStoreModeActive, g_nCurrentPreset, g_nRecalledPreset;
+INTEGER g_bIsTallyOn, g_nPresetStoreAction, g_nTempNewValue;
+STRING g_sRxBuffer[4096]; // New persistent buffer for incoming data
+INTEGER g_nLastQuerySent;
+
+
+//================================================================================
+// HELPER FUNCTIONS
+//================================================================================
+
+// This function sends a command to the camera, appending the Telnet terminator.
+FUNCTION SendCommand(STRING sCommand)
+{
+    IF (g_bLoggedIn = 1)
+    {
+        To_Camera_tx$ = sCommand + TELNET_TERMINATOR;
+        Print("Telnet TX: %s\n", sCommand);
+        Debug_fb$ = "TX: " + sCommand;
+    }
+}
+
+// Removes non-printable characters from a string.
+STRING_FUNCTION TRIM_RESPONSE(STRING raw_response)
+{
+    STRING sTemp[MAX_SERIAL_BUFFER_SIZE];
+    STRING sEmptyString[1];
+    INTEGER nLen, nStart, nEnd;
+    INTEGER nCurrentByte;
+    sEmptyString = "";
+    nLen = LEN(raw_response);
+    IF (nLen = 0) { RETURN(sEmptyString); }
+    nStart = 1;
+    WHILE (nStart <= nLen) {
+        nCurrentByte = BYTE(raw_response, nStart);
+        IF (nCurrentByte > 32) { IF (nCurrentByte < 127) { BREAK; } }
+        nStart = nStart + 1;
+    }
+    nEnd = nLen;
+    WHILE (nEnd >= nStart) {
+        nCurrentByte = BYTE(raw_response, nEnd);
+        IF (nCurrentByte > 32) { IF (nCurrentByte < 127) { BREAK; } }
+        nEnd = nEnd - 1;
+    }
+    IF (nStart > nEnd) { RETURN(sEmptyString); }
+    sTemp = MID(raw_response, nStart, (nEnd - nStart) + 1);
+    RETURN(sTemp);
+}
+
+// Clears all preset feedback LEDs
+FUNCTION ClearAllPresetFeedback()
+{
+    g_nCurrentPreset = -1;
+    Preset_0_Active_fb = 0; Preset_1_Active_fb = 0; Preset_2_Active_fb = 0; Preset_3_Active_fb = 0;
+    Preset_4_Active_fb = 0; Preset_5_Active_fb = 0; Preset_6_Active_fb = 0; Preset_7_Active_fb = 0;
+    Preset_8_Active_fb = 0; Preset_9_Active_fb = 0; Preset_10_Active_fb = 0; Preset_11_Active_fb = 0;
+    Preset_12_Active_fb = 0; Preset_13_Active_fb = 0; Preset_14_Active_fb = 0; Preset_15_Active_fb = 0;
+}
+
+// Sets a specific preset feedback LED
+FUNCTION UpdatePresetFeedback(INTEGER nPreset)
+{
+    CALL ClearAllPresetFeedback();
+    g_nCurrentPreset = nPreset;
+    SWITCH (nPreset)
+    {
+        CASE (0):  { Preset_0_Active_fb = 1; } CASE (1):  { Preset_1_Active_fb = 1; }
+        CASE (2):  { Preset_2_Active_fb = 1; } CASE (3):  { Preset_3_Active_fb = 1; }
+        CASE (4):  { Preset_4_Active_fb = 1; } CASE (5):  { Preset_5_Active_fb = 1; }
+        CASE (6):  { Preset_6_Active_fb = 1; } CASE (7):  { Preset_7_Active_fb = 1; }
+        CASE (8):  { Preset_8_Active_fb = 1; } CASE (9):  { Preset_9_Active_fb = 1; }
+        CASE (10): { Preset_10_Active_fb = 1; } CASE (11): { Preset_11_Active_fb = 1; }
+        CASE (12): { Preset_12_Active_fb = 1; } CASE (13): { Preset_13_Active_fb = 1; }
+        CASE (14): { Preset_14_Active_fb = 1; } CASE (15): { Preset_15_Active_fb = 1; }
+    }
+}
+
+// Sets the feedback for the preset mode buttons
+FUNCTION UpdatePresetModeFeedback()
+{
+    Is_Preset_Mode_PTZF_Only_fb = (g_nPresetStoreAction = PRESET_ACTION_SET);
+    Is_Preset_Mode_PTZF_CCU_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_SCENE);
+    Is_Preset_Mode_PTZF_TriSync_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC);
+    Is_Preset_Mode_PTZF_CCU_TriSync_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE);
+}
+
+// --- Feedback Processing Functions ---
+
+STRING_FUNCTION ProcessStringFeedback(STRING data, STRING keyword)
+{
+    STRING sLine[255];
+    STRING sValue[100];
+    INTEGER nPos;
+    sValue = ""; // Initialize to empty
+    sLine = REMOVE(keyword, data);
+    IF (LEN(data) > 0)
+    {
+        nPos = FIND(CR, data);
+        IF (nPos > 0)
+        {
+            sLine = LEFT(data, nPos - 1);
+        }
+        ELSE
+        {
+            sLine = data;
+        }
+
+        nPos = FIND(":", sLine);
+        IF (nPos > 0)
+        {
+            sValue = TRIM_RESPONSE(RIGHT(sLine, LEN(sLine) - nPos));
+        }
+    }
+    RETURN(sValue);
+}
+
+// Issues a series of inquiries to get the full camera status.
+FUNCTION QueryAllStatus()
+{
+    IF (g_bLoggedIn = 1)
+    {
+        Debug_fb$ = "Querying All Statuses...";
+        g_nLastQuerySent = QUERY_STANDBY;          SendCommand("camera standby get");           DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_FOCUS_MODE;       SendCommand("camera focus mode get");        DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_PAN_POS;          SendCommand("camera pan get");               DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_TILT_POS;         SendCommand("camera tilt get");              DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_ZOOM_POS;         SendCommand("camera zoom get");              DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_AE_MODE;          SendCommand("camera ccu get auto_iris");     DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_IRIS;             SendCommand("camera ccu get iris");            DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_GAIN;             SendCommand("camera ccu get gain");            DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_R_GAIN;           SendCommand("camera ccu get red_gain");        DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_B_GAIN;           SendCommand("camera ccu get blue_gain");       DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_DETAIL;           SendCommand("camera ccu get detail");          DELAY(COMMAND_DELAY_MS);
+		g_nLastQuerySent = QUERY_WB_MODE;          SendCommand("camera ccu get auto_white_balance"); DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_WDR;              SendCommand("camera ccu get wide_dynamic_range"); DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_VERSION;          SendCommand("version");                      DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_NETWORK_SETTINGS; SendCommand("network settings get");
+    }
+}
+
+SIGNED_LONG_INTEGER_FUNCTION ParsePtzValue(STRING data)
+{
+    SIGNED_LONG_INTEGER lValue;
+    STRING sNumber[20];
+    STRING sIntegerPart[10], sFractionalPart[5];
+    INTEGER nDecimalPos, bIsNegative, i;
+    bIsNegative = (FIND("-", data) > 0);
+    sNumber = "";
+
+    FOR (i = 1 TO LEN(data))
+    {
+        IF (BYTE(data, i) >= 48 && BYTE(data, i) <= 57)
+        {
+            sNumber = sNumber + MID(data, i, 1);
+        }
+        ELSE IF (BYTE(data, i) = 46)
+        {
+            sNumber = sNumber + ".";
+        }
+    }
+
+    nDecimalPos = FIND(".", sNumber);
+    IF (nDecimalPos > 0)
+    {
+        sIntegerPart = LEFT(sNumber, nDecimalPos - 1);
+        sFractionalPart = MID(sNumber, nDecimalPos + 1, 2);
+        lValue = ATOL(sIntegerPart) * 100;
+        IF (LEN(sFractionalPart) = 1) { lValue = lValue + (ATOL(sFractionalPart) * 10); }
+        ELSE { lValue = lValue + ATOL(sFractionalPart); }
+    }
+    ELSE
+    {
+        lValue = ATOL(sNumber);
+    }
+
+    IF (bIsNegative = 1)
+    {
+        lValue = 0 - lValue;
+    }
+
+    RETURN(lValue);
+}
+
+STRING_FUNCTION GetValueFromResponseLine(STRING data, STRING keyword)
+{
+    STRING sTemp[255];
+    INTEGER nKeywordPos, nCrPos, nColonPos;
+    nKeywordPos = FIND(keyword, data);
+    IF (nKeywordPos > 0)
+    {
+        sTemp = RIGHT(data, LEN(data) - (nKeywordPos - 1));
+        nCrPos = FIND(CR, sTemp);
+        IF (nCrPos > 0)
+        {
+            sTemp = LEFT(sTemp, nCrPos - 1);
+        }
+
+        nColonPos = FIND(":", sTemp);
+        IF (nColonPos > 0)
+        {
+            RETURN(TRIM_RESPONSE(RIGHT(sTemp, LEN(sTemp) - nColonPos)));
+        }
+    }
+
+    RETURN("");
+}
+
+STRING_FUNCTION GET_VALUE_FROM_KEY_VALUE_PAIR(STRING data, STRING keyword)
+{
+    INTEGER nPos;
+    nPos = FIND(keyword, data);
+    IF (nPos > 0)
+    {
+        RETURN(TRIM_RESPONSE(RIGHT(data, LEN(data) - (nPos + LEN(keyword)))));
+    }
+    RETURN("");
+}
+
+FUNCTION ParseResponse(STRING sResponse)
+{
+    SIGNED_LONG_INTEGER lReceivedValue;
+    STRING sValue[100];
+    INTEGER nPos;
+    IF (FIND("auto_focus:", sResponse) > 0)
+    {
+        Is_Auto_Focus_On_fb = (FIND("on", sResponse) > 0);
+        Debug_fb$ = "FB: AF Parsed " + sResponse;
+    }
+    ELSE IF (FIND("auto_white_balance", sResponse) > 0)
+    {
+        Is_WB_Mode_Auto_fb = (FIND("on", sResponse) > 0);
+        Debug_fb$ = "FB: WB Parsed " + sResponse;
+    }
+    ELSE IF (FIND("auto_iris", sResponse) > 0)
+    {
+        Is_AE_Mode_Auto_fb = (FIND("on", sResponse) > 0);
+        Debug_fb$ = "FB: AE Parsed " + sResponse;
+    }
+    ELSE IF (FIND("standby:", sResponse) > 0)
+    {
+        Is_On_fb = (FIND("off", sResponse) > 0);
+        Is_Off_fb = !Is_On_fb;
+        Debug_fb$ = "FB: Standby Parsed " + sResponse;
+    }
+    ELSE IF (FIND("backlight_compensation", sResponse) > 0)
+    {
+        Backlight_Is_On_fb = (FIND("on", sResponse) > 0);
+        Debug_fb$ = "FB: Backlight Parsed " + sResponse;
+    }
+    ELSE IF (FIND("wide_dynamic_range", sResponse) > 0)
+    {
+        WDR_Is_On_fb = (FIND("on", sResponse) > 0);
+        Debug_fb$ = "FB: WDR Parsed " + sResponse;
+    }
+    ELSE IF (FIND("System Version", sResponse) > 0)
+    {
+        nPos = FIND(":", sResponse);
+        Model_Name_fb$ = TRIM_RESPONSE(RIGHT(sResponse, LEN(sResponse) - nPos));
+        Debug_fb$ = "FB: Model Parsed";
+    }
+    ELSE IF (FIND("IP Address", sResponse) > 0)
+    {
+        nPos = FIND(":", sResponse);
+        IP_Address_fb$ = TRIM_RESPONSE(RIGHT(sResponse, LEN(sResponse) - nPos));
+        Debug_fb$ = "FB: IP Parsed";
+    }
+    ELSE IF (g_nLastQuerySent = QUERY_PAN_POS || g_nLastQuerySent = QUERY_TILT_POS || g_nLastQuerySent = QUERY_ZOOM_POS)
+    {
+        lReceivedValue = ParsePtzValue(sResponse);
+        IF (g_nLastQuerySent = QUERY_PAN_POS) { Pan_Position_fb = lReceivedValue + 32768; Debug_fb$ = "FB: Pan (L) = " + LTOA(lReceivedValue); }
+        ELSE IF (g_nLastQuerySent = QUERY_TILT_POS) { Tilt_Position_fb = lReceivedValue + 32768; Debug_fb$ = "FB: Tilt (L) = " + LTOA(lReceivedValue); }
+        ELSE IF (g_nLastQuerySent = QUERY_ZOOM_POS) { Zoom_Position_fb = lReceivedValue + 32768; Debug_fb$ = "FB: Zoom (L) = " + LTOA(lReceivedValue); }
+        g_nLastQuerySent = QUERY_NONE;
+    }
+    ELSE
+    {
+        IF (FIND("iris ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "iris"); Iris_Level_fb = ATOI(sValue); Debug_fb$ = "FB: Iris " + sValue; }
+        ELSE IF (FIND("gain ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "gain"); Gain_Level_fb = ATOI(sValue); Debug_fb$ = "FB: Gain " + sValue; }
+        ELSE IF (FIND("red_gain ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "red_gain"); Red_Gain_fb = ATOI(sValue); Debug_fb$ = "FB: Red Gain " + sValue; }
+        ELSE IF (FIND("blue_gain ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "blue_gain"); Blue_Gain_fb = ATOI(sValue); Debug_fb$ = "FB: Blue Gain " + sValue; }
+        ELSE IF (FIND("detail ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "detail"); Aperture_Level_fb = ATOI(sValue); Debug_fb$ = "FB: Detail " + sValue; }
+    }
+}
+
+FUNCTION StartLoginProcess()
+{
+	g_sRxBuffer = "";
+    IF (g_bLoginInProgress = 0)
+    {
+        g_bLoggedIn = 0;
+        Is_Logged_In_fb = 0;
+        g_nLoginStep = LOGIN_STEP_WAIT_FOR_LOGIN;
+        g_bLoginInProgress = 1;
+        Debug_fb$ = "Connecting...";
+        Print("DEBUG: Connection detected. Starting new login attempt.\n");
+        WAIT(3000, Login_Timeout_Handler)
+        {
+            IF (g_bLoggedIn = 0)
+            {
+                Print("ERROR: Login process timed out.\n");
+                Debug_fb$ = "Login Timed Out";
+                g_bLoginInProgress = 0;
+            }
+        }
+    }
+}
+
+FUNCTION DelayedInitialization()
+{
+    CancelWait(Login_Timeout_Handler);
+    g_bInitialized = 1;
+    Debug_fb$ = "Module Initialized and Logged In.";
+    WAIT(12000, Keep_Alive_Poll)
+    {
+        IF (g_bLoggedIn = 1)
+        {
+            Debug_fb$ = "Keep-Alive: Querying Status";
+            SendCommand("camera standby get");
+            RetimeWait(12000, Keep_Alive_Poll);
+        }
+    }
+    CALL QueryAllStatus();
+}
+
+//================================================================================
+// EVENT HANDLERS
+//================================================================================
+
+CHANGE Is_Connected_fb
+{
+    IF (Is_Connected_fb = 1)
+    {
+        Debug_fb$ = "TCP Client Connected.";
+        CALL StartLoginProcess();
+    }
+    ELSE
+    {
+        Debug_fb$ = "Telnet Disconnected";
+        g_bLoggedIn = 0;
+        Is_Logged_In_fb = 0;
+        g_bLoginInProgress = 0;
+        g_nLoginStep = LOGIN_STEP_WAIT_FOR_LOGIN;
+        CancelWait(Login_Timeout_Handler);
+        CancelWait(Keep_Alive_Poll);
+    }
+}
+
+CHANGE From_Camera_rx$
+{
+    STRING sLine[MAX_SERIAL_BUFFER_SIZE];
+    INTEGER nPos;
+
+    g_sRxBuffer = g_sRxBuffer + From_Camera_rx$;
+    ClearBuffer(From_Camera_rx$);
+    IF (g_bLoggedIn = 0)
+    {
+        IF (g_bLoginInProgress = 1)
+        {
+            IF (g_nLoginStep = LOGIN_STEP_WAIT_FOR_LOGIN)
+            {
+                IF (FIND("login:", g_sRxBuffer) > 0)
+                {
+                    g_nLoginStep = LOGIN_STEP_WAIT_FOR_PASS;
+                    g_sRxBuffer = "";
+                    To_Camera_tx$ = Username_param + TELNET_TERMINATOR;
+                }
+            }
+            ELSE IF (g_nLoginStep = LOGIN_STEP_WAIT_FOR_PASS)
+            {
+                IF (FIND("Password:", g_sRxBuffer) > 0)
+                {
+                    g_nLoginStep = LOGIN_STEP_WAIT_FOR_PROMPT;
+                    g_sRxBuffer = "";
+                    To_Camera_tx$ = Password_param + TELNET_TERMINATOR;
+                }
+            }
+            ELSE IF (g_nLoginStep = LOGIN_STEP_WAIT_FOR_PROMPT)
+            {
+                IF (FIND(">", g_sRxBuffer) > 0)
+                {
+                    g_bLoggedIn = 1;
+                    Is_Logged_In_fb = 1;
+                    g_bLoginInProgress = 0;
+                    Debug_fb$ = "Login Successful";
+                    g_sRxBuffer = "";
+                    CALL DelayedInitialization();
+                }
+            }
+        }
+    }
+    ELSE
+    {
+        WHILE (FIND(CR, g_sRxBuffer) > 0)
+        {
+            nPos = FIND(CR, g_sRxBuffer);
+            sLine = LEFT(g_sRxBuffer, nPos - 1);
+            g_sRxBuffer = RIGHT(g_sRxBuffer, LEN(g_sRxBuffer) - nPos);
+
+            sLine = TRIM_RESPONSE(sLine);
+            IF (LEN(sLine) > 0)
+            {
+                IF (sLine <> "OK")
+                {
+                    IF (FIND(">", sLine) = 0)
+                    {
+                        CALL ParseResponse(sLine);
+                    }
+                }
+            }
+        }
+    }
+}
+
+PUSH Power_On_trig { SendCommand("camera standby off"); }
+PUSH Power_Off_trig { SendCommand("camera standby on"); }
+PUSH Video_Mute_On_trig { SendCommand("camera mute on"); }
+PUSH Video_Mute_Off_trig { SendCommand("camera mute off"); }
+PUSH Video_Mute_Toggle_trig { SendCommand("camera mute toggle"); }
+
+PUSH Pan_Left_trig
+{
+    STRING sCmd[50];
+    INTEGER nPanSpeed;
+    nPanSpeed = Pan_Speed_ain;
+    IF (nPanSpeed = 0) { nPanSpeed = 12; }
+    MAKESTRING(sCmd, "camera pan left %d", nPanSpeed);
+    CALL SendCommand(sCmd);
+}
+RELEASE Pan_Left_trig { SendCommand("camera pan stop"); }
+
+PUSH Pan_Right_trig
+{
+    STRING sCmd[50];
+    INTEGER nPanSpeed;
+    nPanSpeed = Pan_Speed_ain;
+    IF (nPanSpeed = 0) { nPanSpeed = 12; }
+    MAKESTRING(sCmd, "camera pan right %d", nPanSpeed);
+    CALL SendCommand(sCmd);
+}
+RELEASE Pan_Right_trig { SendCommand("camera pan stop"); }
+
+PUSH Tilt_Up_trig
+{
+    STRING sCmd[50];
+    INTEGER nTiltSpeed;
+    nTiltSpeed = Tilt_Speed_ain;
+    IF (nTiltSpeed = 0) { nTiltSpeed = 10; }
+    MAKESTRING(sCmd, "camera tilt up %d", nTiltSpeed);
+    CALL SendCommand(sCmd);
+}
+RELEASE Tilt_Up_trig { SendCommand("camera tilt stop"); }
+
+PUSH Tilt_Down_trig
+{
+    STRING sCmd[50];
+    INTEGER nTiltSpeed;
+    nTiltSpeed = Tilt_Speed_ain;
+    IF (nTiltSpeed = 0) { nTiltSpeed = 10; }
+    MAKESTRING(sCmd, "camera tilt down %d", nTiltSpeed);
+    CALL SendCommand(sCmd);
+}
+RELEASE Tilt_Down_trig { SendCommand("camera tilt stop"); }
+
+PUSH Pan_Tilt_Stop_trig { SendCommand("camera pan stop"); SendCommand("camera tilt stop"); }
+PUSH Go_Home_trig { SendCommand("camera home"); }
+
+PUSH Zoom_In_trig
+{
+    STRING sCmd[50];
+    INTEGER nZoomSpeed;
+    nZoomSpeed = Zoom_Speed_ain;
+    IF (nZoomSpeed = 0) { nZoomSpeed = 4; }
+    MAKESTRING(sCmd, "camera zoom in %d", nZoomSpeed);
+    CALL SendCommand(sCmd);
+}
+RELEASE Zoom_In_trig { SendCommand("camera zoom stop"); }
+
+PUSH Zoom_Out_trig
+{
+    STRING sCmd[50];
+    INTEGER nZoomSpeed;
+    nZoomSpeed = Zoom_Speed_ain;
+    IF (nZoomSpeed = 0) { nZoomSpeed = 4; }
+    MAKESTRING(sCmd, "camera zoom out %d", nZoomSpeed);
+    CALL SendCommand(sCmd);
+}
+RELEASE Zoom_Out_trig { SendCommand("camera zoom stop"); }
+PUSH Zoom_Stop_trig { SendCommand("camera zoom stop"); }
+
+PUSH Set_Zoom_Position_trig
+{
+    STRING sCmd[50];
+    MAKESTRING(sCmd, "camera zoom set %d", Set_Zoom_Position_ain);
+    CALL SendCommand(sCmd);
+}
+
+PUSH Auto_Focus_Toggle_trig { SendCommand("camera focus mode toggle"); }
+PUSH Auto_Focus_On_trig { SendCommand("camera focus mode auto"); }
+PUSH Auto_Focus_Off_trig { SendCommand("camera focus mode manual"); }
+PUSH Trigger_One_Push_Focus_trig { SendCommand("camera focus one-push"); }
+PUSH Focus_Far_trig { SendCommand("camera focus far"); }
+RELEASE Focus_Far_trig { SendCommand("camera focus stop"); }
+PUSH Focus_Near_trig { SendCommand("camera focus near"); }
+RELEASE Focus_Near_trig { SendCommand("camera focus stop"); }
+PUSH Focus_Stop_trig { SendCommand("camera focus stop"); }
+
+PUSH Store_Next_Preset_trig
+{
+    g_bStoreModeActive = !g_bStoreModeActive;
+    Store_Preset_Active_fb = g_bStoreModeActive;
+}
+
+FUNCTION SendPresetRecall(INTEGER nPreset)
+{
+    STRING sCmd[50];
+    IF (g_bStoreModeActive = 1)
+    {
+        MAKESTRING(sCmd, "camera preset store %d", nPreset);
+        SendCommand(sCmd);
+        g_bStoreModeActive = 0;
+        Store_Preset_Active_fb = 0;
+    }
+    ELSE
+    {
+        UpdatePresetFeedback(nPreset);
+        MAKESTRING(sCmd, "camera preset recall %d", nPreset);
+        SendCommand(sCmd);
+    }
+}
+PUSH Recall_Preset_0_trig  { SendPresetRecall(0); }
+PUSH Recall_Preset_1_trig  { SendPresetRecall(1); }
+PUSH Recall_Preset_2_trig  { SendPresetRecall(2); }
+PUSH Recall_Preset_3_trig  { SendPresetRecall(3); }
+PUSH Recall_Preset_4_trig  { SendPresetRecall(4); }
+PUSH Recall_Preset_5_trig  { SendPresetRecall(5); }
+PUSH Recall_Preset_6_trig  { SendPresetRecall(6); }
+PUSH Recall_Preset_7_trig  { SendPresetRecall(7); }
+PUSH Recall_Preset_8_trig  { SendPresetRecall(8); }
+PUSH Recall_Preset_9_trig  { SendPresetRecall(9); }
+PUSH Recall_Preset_10_trig { SendPresetRecall(10); }
+PUSH Recall_Preset_11_trig { SendPresetRecall(11); }
+PUSH Recall_Preset_12_trig { SendPresetRecall(12); }
+PUSH Recall_Preset_13_trig { SendPresetRecall(13); }
+PUSH Recall_Preset_14_trig { SendPresetRecall(14); }
+PUSH Recall_Preset_15_trig { SendPresetRecall(15); }
+
+PUSH Clear_Preset_0_trig  { SendCommand("camera preset clear 0"); }
+PUSH Clear_Preset_1_trig  { SendCommand("camera preset clear 1"); }
+PUSH Clear_Preset_2_trig  { SendCommand("camera preset clear 2"); }
+PUSH Clear_Preset_3_trig  { SendCommand("camera preset clear 3"); }
+PUSH Clear_Preset_4_trig  { SendCommand("camera preset clear 4"); }
+PUSH Clear_Preset_5_trig  { SendCommand("camera preset clear 5"); }
+PUSH Clear_Preset_6_trig  { SendCommand("camera preset clear 6"); }
+PUSH Clear_Preset_7_trig  { SendCommand("camera preset clear 7"); }
+PUSH Clear_Preset_8_trig  { SendCommand("camera preset clear 8"); }
+PUSH Clear_Preset_9_trig  { SendCommand("camera preset clear 9"); }
+PUSH Clear_Preset_10_trig { SendCommand("camera preset clear 10"); }
+PUSH Clear_Preset_11_trig { SendCommand("camera preset clear 11"); }
+PUSH Clear_Preset_12_trig { SendCommand("camera preset clear 12"); }
+PUSH Clear_Preset_13_trig { SendCommand("camera preset clear 13"); }
+PUSH Clear_Preset_14_trig { SendCommand("camera preset clear 14"); }
+PUSH Clear_Preset_15_trig { SendCommand("camera preset clear 15"); }
+
+PUSH AE_Mode_Auto_trig     { SendCommand("camera ccu set auto_iris on"); }
+PUSH AE_Mode_Manual_trig   { SendCommand("camera ccu set auto_iris off"); }
+PUSH Iris_Up_trig          { SendCommand("camera ccu set iris up"); }
+PUSH Iris_Down_trig        { SendCommand("camera ccu set iris down"); }
+PUSH Iris_Reset_trig       { SendCommand("camera ccu set iris reset"); }
+PUSH Set_Iris_Level_trig   { STRING s[50]; MAKESTRING(s, "camera ccu set iris %d", Set_Iris_Level_ain); SendCommand(s); }
+PUSH Gain_Up_trig          { SendCommand("camera ccu set gain up"); }
+PUSH Gain_Down_trig        { SendCommand("camera ccu set gain down"); }
+PUSH Gain_Reset_trig       { SendCommand("camera ccu set gain reset"); }
+PUSH Backlight_On_trig     { SendCommand("camera ccu set backlight_compensation on"); }
+PUSH Backlight_Off_trig    { SendCommand("camera ccu set backlight_compensation off"); }
+PUSH WDR_On_trig           { SendCommand("camera ccu set wide_dynamic_range on"); }
+PUSH WDR_Off_trig          { SendCommand("camera ccu set wide_dynamic_range off"); }
+PUSH High_Sensitivity_On_trig  { SendCommand("camera ccu set high_sensitivity on"); }
+PUSH High_Sensitivity_Off_trig { SendCommand("camera ccu set high_sensitivity off"); }
+PUSH Noise_Reduction_Off_trig  { SendCommand("camera ccu set noise_reduction 0"); }
+PUSH Noise_Reduction_1_trig    { SendCommand("camera ccu set noise_reduction 1"); }
+PUSH Noise_Reduction_2_trig    { SendCommand("camera ccu set noise_reduction 2"); }
+PUSH Noise_Reduction_3_trig    { SendCommand("camera ccu set noise_reduction 3"); }
+PUSH Noise_Reduction_4_trig    { SendCommand("camera ccu set noise_reduction 4"); }
+PUSH Noise_Reduction_5_trig    { SendCommand("camera ccu set noise_reduction 5"); }
+PUSH Aperture_Up_trig      { SendCommand("camera ccu set detail up"); }
+PUSH Aperture_Down_trig    { SendCommand("camera ccu set detail down"); }
+PUSH Shutter_Up_trig       { SendCommand("camera ccu set shutter up"); }
+PUSH Shutter_Down_trig     { SendCommand("camera ccu set shutter down"); }
+PUSH Tally_On_trig         { Is_Tally_On_fb = 1; SendCommand("camera led on"); }
+PUSH Tally_Off_trig        { Is_Tally_On_fb = 0; SendCommand("camera led off"); }
+PUSH Trigger_One_Push_WB_Calibrate_trig { SendCommand("camera ccu set white_balance_mode one-push-trigger"); }
+PUSH WB_Mode_Auto_trig     { SendCommand("camera ccu set white_balance_mode auto"); }
+PUSH WB_Mode_Indoor_trig   { SendCommand("camera ccu set white_balance_mode indoor"); }
+PUSH WB_Mode_Outdoor_trig  { SendCommand("camera ccu set white_balance_mode outdoor"); }
+PUSH WB_Mode_One_Push_trig { SendCommand("camera ccu set white_balance_mode one-push"); }
+PUSH WB_Mode_Manual_trig   { SendCommand("camera ccu set white_balance_mode manual"); }
+PUSH Query_All_Status_trig { CALL QueryAllStatus(); }
+
+
+//================================================================================
+// MAIN FUNCTION
+//================================================================================
+FUNCTION MAIN()
+{
+    g_sRxBuffer = "";
+    g_bInitialized = 0; g_bLoggedIn = 0; Is_Logged_In_fb = 0;
+    g_bLoginInProgress = 0; g_nLoginStep = LOGIN_STEP_WAIT_FOR_LOGIN;
+    g_bStoreModeActive = 0; g_nRecalledPreset = -1; g_bIsTallyOn = 0;
+    Is_Tally_On_fb = 0; Store_Preset_Active_fb = 0;
+    g_nCurrentPreset = -1;
+	g_nLastQuerySent = QUERY_NONE;
+    Print("--- MODULE INITIALIZED ---\n");
+    Debug_fb$ = "Module Initialized";
+}
