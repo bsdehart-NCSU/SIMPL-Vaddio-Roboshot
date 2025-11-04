@@ -306,6 +306,16 @@ INTEGER g_bIrisCommandIsActive;
 // HELPER FUNCTIONS
 //================================================================================
 
+// Clears all preset feedback LEDs
+FUNCTION ClearAllPresetFeedback()
+{
+    g_nCurrentPreset = -1;
+    Preset_0_Active_fb = 0; Preset_1_Active_fb = 0; Preset_2_Active_fb = 0; Preset_3_Active_fb = 0;
+    Preset_4_Active_fb = 0; Preset_5_Active_fb = 0; Preset_6_Active_fb = 0; Preset_7_Active_fb = 0;
+    Preset_8_Active_fb = 0; Preset_9_Active_fb = 0; Preset_10_Active_fb = 0; Preset_11_Active_fb = 0;
+    Preset_12_Active_fb = 0; Preset_13_Active_fb = 0; Preset_14_Active_fb = 0; Preset_15_Active_fb = 0;
+}
+
 // This function sends a command to the camera, appending a carriage return.
 FUNCTION SendCommand(STRING sCommand)
 {
@@ -313,6 +323,113 @@ FUNCTION SendCommand(STRING sCommand)
     {
         To_Camera_tx$ = sCommand + TELNET_TERMINATOR;
         Print("Telnet TX: %s\n", sCommand);
+    }
+}
+
+// Sends a command then immediately issues a query to get updated status.
+FUNCTION SendCommandAndQuery(STRING sCommand, INTEGER nQueryType, STRING sQuery)
+{
+    CALL SendCommand(sCommand);
+    DELAY(COMMAND_DELAY_MS);
+    g_nLastQuerySent = nQueryType;
+    CALL SendCommand(sQuery);
+}
+
+// Sets a specific preset feedback LED
+FUNCTION UpdatePresetFeedback(INTEGER nPreset)
+{
+    CALL ClearAllPresetFeedback();
+    g_nCurrentPreset = nPreset;
+    SWITCH (nPreset)
+    {
+        CASE (1):  { Preset_0_Active_fb = 1; }
+        CASE (2):  { Preset_1_Active_fb = 1; }
+        CASE (3):  { Preset_2_Active_fb = 1; }
+        CASE (4):  { Preset_3_Active_fb = 1; }
+        CASE (5):  { Preset_4_Active_fb = 1; }
+        CASE (6):  { Preset_5_Active_fb = 1; }
+        CASE (7):  { Preset_6_Active_fb = 1; }
+        CASE (8):  { Preset_7_Active_fb = 1; }
+        CASE (9):  { Preset_8_Active_fb = 1; }
+        CASE (10): { Preset_9_Active_fb = 1; }
+        CASE (11): { Preset_10_Active_fb = 1; }
+        CASE (12): { Preset_11_Active_fb = 1; }
+        CASE (13): { Preset_12_Active_fb = 1; }
+        CASE (14): { Preset_13_Active_fb = 1; }
+        CASE (15): { Preset_14_Active_fb = 1; }
+        CASE (16): { Preset_15_Active_fb = 1; }
+    }
+}
+
+FUNCTION SendPresetCommand(INTEGER nAction, INTEGER nPreset)
+{
+    STRING sCmd[MAX_COMMAND_SIZE];
+    INTEGER nSpeed;
+
+    IF (nAction = 0) // Store Action
+    {
+        // Build command based on the selected store mode
+        SWITCH (g_nPresetStoreAction)
+        {
+            CASE (PRESET_ACTION_SET): // PTZF Only
+            {
+                MAKESTRING(sCmd, "camera preset store %d", nPreset);
+            }
+            CASE (PRESET_ACTION_SET_SCENE): // PTZF + CCU
+            {
+                MAKESTRING(sCmd, "camera preset store %d save-ccu", nPreset);
+            }
+            CASE (PRESET_ACTION_SET_TRISYNC): // PTZF + TriSync
+            {
+                nSpeed = Tri_Sync_Speed_ain;
+                // If the analog input is 0 (unconnected), set the default speed to 15.
+                IF (nSpeed = 0) { nSpeed = 15; }
+                // Clamp the final value to the camera's valid range of 1-24.
+                IF (nSpeed < 1) { nSpeed = 1; }
+                IF (nSpeed > 24) { nSpeed = 24; }
+                MAKESTRING(sCmd, "camera preset store %d tri-sync %d", nPreset, nSpeed);
+            }
+            CASE (PRESET_ACTION_SET_TRISYNC_SCENE): // PTZF + CCU + TriSync
+            {
+                nSpeed = Tri_Sync_Speed_ain;
+                // If the analog input is 0 (unconnected), set the default speed to 15.
+                IF (nSpeed = 0) { nSpeed = 15; }
+                // Clamp the final value to the camera's valid range of 1-24.
+                IF (nSpeed < 1) { nSpeed = 1; }
+                IF (nSpeed > 24) { nSpeed = 24; }
+                MAKESTRING(sCmd, "camera preset store %d tri-sync %d save-ccu", nPreset, nSpeed);
+            }
+        }
+        SendCommand(sCmd);
+        Debug_fb$ = "Store Preset " + ITOA(nPreset) + ": " + sCmd;
+
+        // Exit store mode after action
+        g_bStoreModeActive = 0;
+        Store_Preset_Active_fb = 0;
+    }
+    ELSE IF (nAction = 1) // Recall Action
+    {
+        UpdatePresetFeedback(nPreset);
+        MAKESTRING(sCmd, "camera preset recall %d", nPreset);
+        SendCommand(sCmd);
+    }
+}
+
+// Handles the logic for a preset button press, which can either be a recall
+// or a store action depending on the state of g_bStoreModeActive.
+FUNCTION HandlePresetAction(INTEGER nPreset)
+{
+    // The Telnet API uses 1-based indexing for presets (1-16)
+    INTEGER nApiPreset;
+    nApiPreset = nPreset + 1;
+
+    IF (g_bStoreModeActive = 1)
+    {
+        CALL SendPresetCommand(0, nApiPreset); // Action 0 = Store
+    }
+    ELSE
+    {
+        CALL SendPresetCommand(1, nApiPreset); // Action 1 = Recall
     }
 }
 
@@ -364,43 +481,7 @@ FUNCTION ClearPendingQueries()
     g_bWaitingForResponse = 0;
     g_sLastQuery = "";
 }
-         
-// Clears all preset feedback LEDs
-FUNCTION ClearAllPresetFeedback()
-{
-    g_nCurrentPreset = -1;
-    Preset_0_Active_fb = 0; Preset_1_Active_fb = 0; Preset_2_Active_fb = 0; Preset_3_Active_fb = 0;
-    Preset_4_Active_fb = 0; Preset_5_Active_fb = 0; Preset_6_Active_fb = 0; Preset_7_Active_fb = 0;
-    Preset_8_Active_fb = 0; Preset_9_Active_fb = 0; Preset_10_Active_fb = 0; Preset_11_Active_fb = 0;
-    Preset_12_Active_fb = 0; Preset_13_Active_fb = 0; Preset_14_Active_fb = 0; Preset_15_Active_fb = 0;
-}
 
-// Sets a specific preset feedback LED
-FUNCTION UpdatePresetFeedback(INTEGER nPreset)
-{
-    CALL ClearAllPresetFeedback();
-    g_nCurrentPreset = nPreset;
-    SWITCH (nPreset)
-    {
-        CASE (1):  { Preset_0_Active_fb = 1; }
-        CASE (2):  { Preset_1_Active_fb = 1; }
-        CASE (3):  { Preset_2_Active_fb = 1; }
-        CASE (4):  { Preset_3_Active_fb = 1; }
-        CASE (5):  { Preset_4_Active_fb = 1; }
-        CASE (6):  { Preset_5_Active_fb = 1; }
-        CASE (7):  { Preset_6_Active_fb = 1; }
-        CASE (8):  { Preset_7_Active_fb = 1; }
-        CASE (9):  { Preset_8_Active_fb = 1; }
-        CASE (10): { Preset_9_Active_fb = 1; }
-        CASE (11): { Preset_10_Active_fb = 1; }
-        CASE (12): { Preset_11_Active_fb = 1; }
-        CASE (13): { Preset_12_Active_fb = 1; }
-        CASE (14): { Preset_13_Active_fb = 1; }
-        CASE (15): { Preset_14_Active_fb = 1; }
-        CASE (16): { Preset_15_Active_fb = 1; }
-    }
-}
-  
 // Sets the feedback for the preset mode buttons
 FUNCTION UpdatePresetModeFeedback()
 {
@@ -928,7 +1009,9 @@ FUNCTION ParseResponse(STRING sResponse)
 {
     SIGNED_LONG_INTEGER lReceivedValue;
     STRING sValue[100];
+    STRING sTempPtzValue[10];
     INTEGER nPos;
+    INTEGER nClampedValue;
     
     // --- Strict, ordered IF/ELSE IF chain to handle all known responses ---
     IF (FIND("auto_focus:", sResponse) > 0)
@@ -985,9 +1068,25 @@ FUNCTION ParseResponse(STRING sResponse)
     ELSE IF (g_nLastQuerySent = QUERY_PAN_POS || g_nLastQuerySent = QUERY_TILT_POS || g_nLastQuerySent = QUERY_ZOOM_POS)
     {
         lReceivedValue = ParsePtzValue(sResponse);
-        IF (g_nLastQuerySent = QUERY_PAN_POS) { Pan_Position_fb = lReceivedValue + 32768; Debug_fb$ = "FB: Pan (L) = " + LTOA(lReceivedValue); }
-        ELSE IF (g_nLastQuerySent = QUERY_TILT_POS) { Tilt_Position_fb = lReceivedValue + 32768; Debug_fb$ = "FB: Tilt (L) = " + LTOA(lReceivedValue); }
-        ELSE IF (g_nLastQuerySent = QUERY_ZOOM_POS) { Zoom_Position_fb = lReceivedValue + 32768; Debug_fb$ = "FB: Zoom (L) = " + LTOA(lReceivedValue); }
+        lReceivedValue = lReceivedValue + 32768; // Shift to 0-65535 range
+
+        // Clamp value to prevent data loss warnings and invalid feedback
+        IF (lReceivedValue < 0)
+        {
+            lReceivedValue = 0;
+        }
+        ELSE IF (lReceivedValue > 65535)
+        {
+            lReceivedValue = 65535;
+        }
+
+        // Use string conversion to safely cast from LONG_INTEGER to INTEGER
+        sTempPtzValue = LTOA(lReceivedValue);
+        nClampedValue = ATOI(sTempPtzValue);
+
+        IF (g_nLastQuerySent = QUERY_PAN_POS) { Pan_Position_fb = nClampedValue; Debug_fb$ = "FB: Pan (L) = " + LTOA(lReceivedValue); }
+        ELSE IF (g_nLastQuerySent = QUERY_TILT_POS) { Tilt_Position_fb = nClampedValue; Debug_fb$ = "FB: Tilt (L) = " + LTOA(lReceivedValue); }
+        ELSE IF (g_nLastQuerySent = QUERY_ZOOM_POS) { Zoom_Position_fb = nClampedValue; Debug_fb$ = "FB: Zoom (L) = " + LTOA(lReceivedValue); }
         g_nLastQuerySent = QUERY_NONE;
     }
     // Handle simple key value pairs
@@ -1068,60 +1167,6 @@ FUNCTION ClearCCUSceneFeedback()
     Debug_fb$ = "Event: Manual CCU adjust, scene FB cleared.";
 }
    
-FUNCTION SendPresetCommand(INTEGER nAction, INTEGER nPreset)
-{
-    STRING sCmd[MAX_COMMAND_SIZE];
-    INTEGER nSpeed;
-
-    IF (nAction = 0) // Store Action
-    {
-        // Build command based on the selected store mode
-        SWITCH (g_nPresetStoreAction)
-        {
-            CASE (PRESET_ACTION_SET): // PTZF Only
-            {
-                MAKESTRING(sCmd, "camera preset store %d", nPreset);
-            }
-            CASE (PRESET_ACTION_SET_SCENE): // PTZF + CCU
-            {
-                MAKESTRING(sCmd, "camera preset store %d save-ccu", nPreset);
-            }
-            CASE (PRESET_ACTION_SET_TRISYNC): // PTZF + TriSync
-            {
-                nSpeed = Tri_Sync_Speed_ain;
-                // If the analog input is 0 (unconnected), set the default speed to 15.
-                IF (nSpeed = 0) { nSpeed = 15; }
-                // Clamp the final value to the camera's valid range of 1-24.
-                IF (nSpeed < 1) { nSpeed = 1; }
-                IF (nSpeed > 24) { nSpeed = 24; }
-                MAKESTRING(sCmd, "camera preset store %d tri-sync %d", nPreset, nSpeed);
-            }
-            CASE (PRESET_ACTION_SET_TRISYNC_SCENE): // PTZF + CCU + TriSync
-            {
-                nSpeed = Tri_Sync_Speed_ain;
-                // If the analog input is 0 (unconnected), set the default speed to 15.
-                IF (nSpeed = 0) { nSpeed = 15; }
-                // Clamp the final value to the camera's valid range of 1-24.
-                IF (nSpeed < 1) { nSpeed = 1; }
-                IF (nSpeed > 24) { nSpeed = 24; }
-                MAKESTRING(sCmd, "camera preset store %d tri-sync %d save-ccu", nPreset, nSpeed);
-            }
-        }
-        SendCommand(sCmd);
-        Debug_fb$ = "Store Preset " + ITOA(nPreset) + ": " + sCmd;
-        
-        // Exit store mode after action
-        g_bStoreModeActive = 0;
-        Store_Preset_Active_fb = 0;
-    }
-    ELSE IF (nAction = 1) // Recall Action
-    {
-        UpdatePresetFeedback(nPreset);
-        MAKESTRING(sCmd, "camera preset recall %d", nPreset);
-        SendCommand(sCmd);
-    }
-}
-
 // Start of the Telnet login process
 FUNCTION StartLoginProcess()
 {
@@ -1176,7 +1221,7 @@ FUNCTION DelayedInitialization()
 //================================================================================
 
 // --- Connection and Login Management ---
-CHANGE Is_Connected_fb
+THREADSAFE CHANGE Is_Connected_fb
 {
     IF (Is_Connected_fb = 1)
     {
@@ -1197,7 +1242,7 @@ CHANGE Is_Connected_fb
     }
 }
 
-CHANGE From_Camera_rx$
+THREADSAFE CHANGE From_Camera_rx$
 {
     STRING sLine[MAX_SERIAL_BUFFER_SIZE];
     INTEGER nPos;
@@ -1449,22 +1494,22 @@ PUSH Preset_Mode_PTZF_CCU_trig           { g_nPresetStoreAction = PRESET_ACTION_
 PUSH Preset_Mode_PTZF_TriSync_trig       { g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC;       CALL UpdatePresetModeFeedback(); }
 PUSH Preset_Mode_PTZF_CCU_TriSync_trig   { g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE; CALL UpdatePresetModeFeedback(); }
 // Recall/Store Preset Handlers
-PUSH Recall_Preset_0_trig  { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 1); } ELSE { CALL SendPresetCommand(1, 1); } }
-PUSH Recall_Preset_1_trig  { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 2); } ELSE { CALL SendPresetCommand(1, 2); } }
-PUSH Recall_Preset_2_trig  { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 3); } ELSE { CALL SendPresetCommand(1, 3); } }
-PUSH Recall_Preset_3_trig  { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 4); } ELSE { CALL SendPresetCommand(1, 4); } }
-PUSH Recall_Preset_4_trig  { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 5); } ELSE { CALL SendPresetCommand(1, 5); } }
-PUSH Recall_Preset_5_trig  { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 6); } ELSE { CALL SendPresetCommand(1, 6); } }
-PUSH Recall_Preset_6_trig  { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 7); } ELSE { CALL SendPresetCommand(1, 7); } }
-PUSH Recall_Preset_7_trig  { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 8); } ELSE { CALL SendPresetCommand(1, 8); } }
-PUSH Recall_Preset_8_trig  { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 9); } ELSE { CALL SendPresetCommand(1, 9); } }
-PUSH Recall_Preset_9_trig  { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 10); } ELSE { CALL SendPresetCommand(1, 10); } }
-PUSH Recall_Preset_10_trig { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 11); } ELSE { CALL SendPresetCommand(1, 11); } }
-PUSH Recall_Preset_11_trig { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 12); } ELSE { CALL SendPresetCommand(1, 12); } }
-PUSH Recall_Preset_12_trig { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 13); } ELSE { CALL SendPresetCommand(1, 13); } }
-PUSH Recall_Preset_13_trig { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 14); } ELSE { CALL SendPresetCommand(1, 14); } }
-PUSH Recall_Preset_14_trig { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 15); } ELSE { CALL SendPresetCommand(1, 15); } }
-PUSH Recall_Preset_15_trig { IF(g_bStoreModeActive = 1) { CALL SendPresetCommand(0, 16); } ELSE { CALL SendPresetCommand(1, 16); } }
+PUSH Recall_Preset_0_trig  { HandlePresetAction(0); }
+PUSH Recall_Preset_1_trig  { HandlePresetAction(1); }
+PUSH Recall_Preset_2_trig  { HandlePresetAction(2); }
+PUSH Recall_Preset_3_trig  { HandlePresetAction(3); }
+PUSH Recall_Preset_4_trig  { HandlePresetAction(4); }
+PUSH Recall_Preset_5_trig  { HandlePresetAction(5); }
+PUSH Recall_Preset_6_trig  { HandlePresetAction(6); }
+PUSH Recall_Preset_7_trig  { HandlePresetAction(7); }
+PUSH Recall_Preset_8_trig  { HandlePresetAction(8); }
+PUSH Recall_Preset_9_trig  { HandlePresetAction(9); }
+PUSH Recall_Preset_10_trig { HandlePresetAction(10); }
+PUSH Recall_Preset_11_trig { HandlePresetAction(11); }
+PUSH Recall_Preset_12_trig { HandlePresetAction(12); }
+PUSH Recall_Preset_13_trig { HandlePresetAction(13); }
+PUSH Recall_Preset_14_trig { HandlePresetAction(14); }
+PUSH Recall_Preset_15_trig { HandlePresetAction(15); }
 
 // Clear Preset Handlers
 PUSH Clear_Preset_0_trig  { SendCommand("camera preset clear 1"); }
@@ -2141,7 +2186,7 @@ CHANGE Set_Zoom_Position_ain
 }
 
 // C2N-CAMIDJ Handlers
-PUSH C2N_CAMIDJ_Iris_Auto_Button_trig
+THREADSAFE PUSH C2N_CAMIDJ_Iris_Auto_Button_trig
 {
     g_lLastActivityTimestamp = GetHSeconds();
     g_nCAMIDJ_Mode = MODE_AE_AUTO;
@@ -2156,7 +2201,7 @@ PUSH C2N_CAMIDJ_Iris_Auto_Button_trig
     SendCommand("camera ccu get auto_iris");
 }
 
-PUSH C2N_CAMIDJ_Iris_Manual_Button_trig
+THREADSAFE PUSH C2N_CAMIDJ_Iris_Manual_Button_trig
 { 
     g_lLastActivityTimestamp = GetHSeconds();
     g_nCAMIDJ_Mode = MODE_IRIS;
@@ -2170,7 +2215,7 @@ PUSH C2N_CAMIDJ_Iris_Manual_Button_trig
     DELAY(COMMAND_DELAY_MS);
     SendCommand("camera ccu get auto_iris");
 }
-PUSH C2N_CAMIDJ_Focus_Button_trig
+THREADSAFE PUSH C2N_CAMIDJ_Focus_Button_trig
 {
     g_nCAMIDJ_Mode = MODE_FOCUS;
     CALL UpdateActivityTimestamp();
@@ -2227,7 +2272,7 @@ PUSH C2N_CAMIDJ_Speed_Slow_trig
     CALL UpdateCAMIDJFeedback();
 }
 
-PUSH C2N_CAMIDJ_Wheel_Clockwise_trig
+THREADSAFE PUSH C2N_CAMIDJ_Wheel_Clockwise_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewIris;
@@ -2260,7 +2305,7 @@ PUSH C2N_CAMIDJ_Wheel_Clockwise_trig
     }
 }
 
-PUSH C2N_CAMIDJ_Wheel_Counter_Clockwise_trig
+THREADSAFE PUSH C2N_CAMIDJ_Wheel_Counter_Clockwise_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewIris;
@@ -2299,7 +2344,7 @@ PUSH C2N_CAMIDJ_Wheel_Stopped_trig
     IF (g_nCAMIDJ_Mode = MODE_FOCUS) { SendCommand("camera focus stop"); }
 }
 
-CHANGE C2N_CAMIDJ_Speed_Adjust_ain
+THREADSAFE CHANGE C2N_CAMIDJ_Speed_Adjust_ain
 {
     IF (g_bIsProcessingSpeedAdjust = 0)
     {
@@ -2348,7 +2393,7 @@ CHANGE C2N_CAMIDJ_Speed_Adjust_ain
     }
 }
 
-CHANGE C2N_CAMIDJ_Pan_ain
+THREADSAFE CHANGE C2N_CAMIDJ_Pan_ain
 {
     IF (g_bInitialized = 1) 
     {
@@ -2358,7 +2403,7 @@ CHANGE C2N_CAMIDJ_Pan_ain
     }
 }
 
-CHANGE C2N_CAMIDJ_Tilt_ain
+THREADSAFE CHANGE C2N_CAMIDJ_Tilt_ain
 {
     IF (g_bInitialized = 1) 
     {
@@ -2368,7 +2413,7 @@ CHANGE C2N_CAMIDJ_Tilt_ain
     }
 }
 
-CHANGE C2N_CAMIDJ_Zoom_ain
+THREADSAFE CHANGE C2N_CAMIDJ_Zoom_ain
 {
     IF (g_bInitialized = 1) 
     {

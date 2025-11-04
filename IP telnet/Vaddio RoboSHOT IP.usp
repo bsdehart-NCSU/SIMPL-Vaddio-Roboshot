@@ -269,14 +269,22 @@ FUNCTION UpdatePresetFeedback(INTEGER nPreset)
     g_nCurrentPreset = nPreset;
     SWITCH (nPreset)
     {
-        CASE (0):  { Preset_0_Active_fb = 1; } CASE (1):  { Preset_1_Active_fb = 1; }
-        CASE (2):  { Preset_2_Active_fb = 1; } CASE (3):  { Preset_3_Active_fb = 1; }
-        CASE (4):  { Preset_4_Active_fb = 1; } CASE (5):  { Preset_5_Active_fb = 1; }
-        CASE (6):  { Preset_6_Active_fb = 1; } CASE (7):  { Preset_7_Active_fb = 1; }
-        CASE (8):  { Preset_8_Active_fb = 1; } CASE (9):  { Preset_9_Active_fb = 1; }
-        CASE (10): { Preset_10_Active_fb = 1; } CASE (11): { Preset_11_Active_fb = 1; }
-        CASE (12): { Preset_12_Active_fb = 1; } CASE (13): { Preset_13_Active_fb = 1; }
-        CASE (14): { Preset_14_Active_fb = 1; } CASE (15): { Preset_15_Active_fb = 1; }
+        CASE (0):  { Preset_0_Active_fb = 1; }
+        CASE (1):  { Preset_1_Active_fb = 1; }
+        CASE (2):  { Preset_2_Active_fb = 1; }
+        CASE (3):  { Preset_3_Active_fb = 1; }
+        CASE (4):  { Preset_4_Active_fb = 1; }
+        CASE (5):  { Preset_5_Active_fb = 1; }
+        CASE (6):  { Preset_6_Active_fb = 1; }
+        CASE (7):  { Preset_7_Active_fb = 1; }
+        CASE (8):  { Preset_8_Active_fb = 1; }
+        CASE (9):  { Preset_9_Active_fb = 1; }
+        CASE (10): { Preset_10_Active_fb = 1; }
+        CASE (11): { Preset_11_Active_fb = 1; }
+        CASE (12): { Preset_12_Active_fb = 1; }
+        CASE (13): { Preset_13_Active_fb = 1; }
+        CASE (14): { Preset_14_Active_fb = 1; }
+        CASE (15): { Preset_15_Active_fb = 1; }
     }
 }
 
@@ -425,7 +433,9 @@ FUNCTION ParseResponse(STRING sResponse)
 {
     SIGNED_LONG_INTEGER lReceivedValue;
     STRING sValue[100];
+    STRING sTempPtzValue[10];
     INTEGER nPos;
+    INTEGER nClampedValue;
     IF (FIND("auto_focus:", sResponse) > 0)
     {
         Is_Auto_Focus_On_fb = (FIND("on", sResponse) > 0);
@@ -472,9 +482,25 @@ FUNCTION ParseResponse(STRING sResponse)
     ELSE IF (g_nLastQuerySent = QUERY_PAN_POS || g_nLastQuerySent = QUERY_TILT_POS || g_nLastQuerySent = QUERY_ZOOM_POS)
     {
         lReceivedValue = ParsePtzValue(sResponse);
-        IF (g_nLastQuerySent = QUERY_PAN_POS) { Pan_Position_fb = lReceivedValue + 32768; Debug_fb$ = "FB: Pan (L) = " + LTOA(lReceivedValue); }
-        ELSE IF (g_nLastQuerySent = QUERY_TILT_POS) { Tilt_Position_fb = lReceivedValue + 32768; Debug_fb$ = "FB: Tilt (L) = " + LTOA(lReceivedValue); }
-        ELSE IF (g_nLastQuerySent = QUERY_ZOOM_POS) { Zoom_Position_fb = lReceivedValue + 32768; Debug_fb$ = "FB: Zoom (L) = " + LTOA(lReceivedValue); }
+        lReceivedValue = lReceivedValue + 32768; // Shift to 0-65535 range for unsigned analog output
+
+        // Clamp value to prevent data loss warnings and invalid feedback
+        IF (lReceivedValue < 0)
+        {
+            lReceivedValue = 0;
+        }
+        ELSE IF (lReceivedValue > 65535)
+        {
+            lReceivedValue = 65535;
+        }
+
+        // Use string conversion to safely cast from LONG_INTEGER to INTEGER
+        sTempPtzValue = LTOA(lReceivedValue);
+        nClampedValue = ATOI(sTempPtzValue);
+
+        IF (g_nLastQuerySent = QUERY_PAN_POS) { Pan_Position_fb = nClampedValue; Debug_fb$ = "FB: Pan (L) = " + LTOA(lReceivedValue); }
+        ELSE IF (g_nLastQuerySent = QUERY_TILT_POS) { Tilt_Position_fb = nClampedValue; Debug_fb$ = "FB: Tilt (L) = " + LTOA(lReceivedValue); }
+        ELSE IF (g_nLastQuerySent = QUERY_ZOOM_POS) { Zoom_Position_fb = nClampedValue; Debug_fb$ = "FB: Zoom (L) = " + LTOA(lReceivedValue); }
         g_nLastQuerySent = QUERY_NONE;
     }
     ELSE
@@ -531,7 +557,7 @@ FUNCTION DelayedInitialization()
 // EVENT HANDLERS
 //================================================================================
 
-CHANGE Is_Connected_fb
+THREADSAFE CHANGE Is_Connected_fb
 {
     IF (Is_Connected_fb = 1)
     {
@@ -550,7 +576,7 @@ CHANGE Is_Connected_fb
     }
 }
 
-CHANGE From_Camera_rx$
+THREADSAFE CHANGE From_Camera_rx$
 {
     STRING sLine[MAX_SERIAL_BUFFER_SIZE];
     INTEGER nPos;
@@ -616,11 +642,26 @@ CHANGE From_Camera_rx$
     }
 }
 
-PUSH Power_On_trig { SendCommand("camera standby off"); }
-PUSH Power_Off_trig { SendCommand("camera standby on"); }
-PUSH Video_Mute_On_trig { SendCommand("camera mute on"); }
-PUSH Video_Mute_Off_trig { SendCommand("camera mute off"); }
-PUSH Video_Mute_Toggle_trig { SendCommand("camera mute toggle"); }
+PUSH Power_On_trig
+{
+    SendCommand("camera standby off");
+}
+PUSH Power_Off_trig
+{
+    SendCommand("camera standby on");
+}
+PUSH Video_Mute_On_trig
+{
+    SendCommand("camera mute on");
+}
+PUSH Video_Mute_Off_trig
+{
+    SendCommand("camera mute off");
+}
+PUSH Video_Mute_Toggle_trig
+{
+    SendCommand("camera mute toggle");
+}
 
 PUSH Pan_Left_trig
 {
@@ -631,7 +672,10 @@ PUSH Pan_Left_trig
     MAKESTRING(sCmd, "camera pan left %d", nPanSpeed);
     CALL SendCommand(sCmd);
 }
-RELEASE Pan_Left_trig { SendCommand("camera pan stop"); }
+RELEASE Pan_Left_trig
+{
+    SendCommand("camera pan stop");
+}
 
 PUSH Pan_Right_trig
 {
@@ -642,7 +686,10 @@ PUSH Pan_Right_trig
     MAKESTRING(sCmd, "camera pan right %d", nPanSpeed);
     CALL SendCommand(sCmd);
 }
-RELEASE Pan_Right_trig { SendCommand("camera pan stop"); }
+RELEASE Pan_Right_trig
+{
+    SendCommand("camera pan stop");
+}
 
 PUSH Tilt_Up_trig
 {
@@ -653,7 +700,10 @@ PUSH Tilt_Up_trig
     MAKESTRING(sCmd, "camera tilt up %d", nTiltSpeed);
     CALL SendCommand(sCmd);
 }
-RELEASE Tilt_Up_trig { SendCommand("camera tilt stop"); }
+RELEASE Tilt_Up_trig
+{
+    SendCommand("camera tilt stop");
+}
 
 PUSH Tilt_Down_trig
 {
@@ -664,10 +714,20 @@ PUSH Tilt_Down_trig
     MAKESTRING(sCmd, "camera tilt down %d", nTiltSpeed);
     CALL SendCommand(sCmd);
 }
-RELEASE Tilt_Down_trig { SendCommand("camera tilt stop"); }
+RELEASE Tilt_Down_trig
+{
+    SendCommand("camera tilt stop");
+}
 
-PUSH Pan_Tilt_Stop_trig { SendCommand("camera pan stop"); SendCommand("camera tilt stop"); }
-PUSH Go_Home_trig { SendCommand("camera home"); }
+PUSH Pan_Tilt_Stop_trig
+{
+    SendCommand("camera pan stop");
+    SendCommand("camera tilt stop");
+}
+PUSH Go_Home_trig
+{
+    SendCommand("camera home");
+}
 
 PUSH Zoom_In_trig
 {
@@ -678,7 +738,10 @@ PUSH Zoom_In_trig
     MAKESTRING(sCmd, "camera zoom in %d", nZoomSpeed);
     CALL SendCommand(sCmd);
 }
-RELEASE Zoom_In_trig { SendCommand("camera zoom stop"); }
+RELEASE Zoom_In_trig
+{
+    SendCommand("camera zoom stop");
+}
 
 PUSH Zoom_Out_trig
 {
@@ -689,8 +752,14 @@ PUSH Zoom_Out_trig
     MAKESTRING(sCmd, "camera zoom out %d", nZoomSpeed);
     CALL SendCommand(sCmd);
 }
-RELEASE Zoom_Out_trig { SendCommand("camera zoom stop"); }
-PUSH Zoom_Stop_trig { SendCommand("camera zoom stop"); }
+RELEASE Zoom_Out_trig
+{
+    SendCommand("camera zoom stop");
+}
+PUSH Zoom_Stop_trig
+{
+    SendCommand("camera zoom stop");
+}
 
 PUSH Set_Zoom_Position_trig
 {
@@ -699,15 +768,42 @@ PUSH Set_Zoom_Position_trig
     CALL SendCommand(sCmd);
 }
 
-PUSH Auto_Focus_Toggle_trig { SendCommand("camera focus mode toggle"); }
-PUSH Auto_Focus_On_trig { SendCommand("camera focus mode auto"); }
-PUSH Auto_Focus_Off_trig { SendCommand("camera focus mode manual"); }
-PUSH Trigger_One_Push_Focus_trig { SendCommand("camera focus one-push"); }
-PUSH Focus_Far_trig { SendCommand("camera focus far"); }
-RELEASE Focus_Far_trig { SendCommand("camera focus stop"); }
-PUSH Focus_Near_trig { SendCommand("camera focus near"); }
-RELEASE Focus_Near_trig { SendCommand("camera focus stop"); }
-PUSH Focus_Stop_trig { SendCommand("camera focus stop"); }
+PUSH Auto_Focus_Toggle_trig
+{
+    SendCommand("camera focus mode toggle");
+}
+PUSH Auto_Focus_On_trig
+{
+    SendCommand("camera focus mode auto");
+}
+PUSH Auto_Focus_Off_trig
+{
+    SendCommand("camera focus mode manual");
+}
+PUSH Trigger_One_Push_Focus_trig
+{
+    SendCommand("camera focus one-push");
+}
+PUSH Focus_Far_trig
+{
+    SendCommand("camera focus far");
+}
+RELEASE Focus_Far_trig
+{
+    SendCommand("camera focus stop");
+}
+PUSH Focus_Near_trig
+{
+    SendCommand("camera focus near");
+}
+RELEASE Focus_Near_trig
+{
+    SendCommand("camera focus stop");
+}
+PUSH Focus_Stop_trig
+{
+    SendCommand("camera focus stop");
+}
 
 PUSH Store_Next_Preset_trig
 {
@@ -715,7 +811,7 @@ PUSH Store_Next_Preset_trig
     Store_Preset_Active_fb = g_bStoreModeActive;
 }
 
-FUNCTION SendPresetRecall(INTEGER nPreset)
+FUNCTION HandlePresetAction(INTEGER nPreset)
 {
     STRING sCmd[50];
     IF (g_bStoreModeActive = 1)
@@ -732,22 +828,22 @@ FUNCTION SendPresetRecall(INTEGER nPreset)
         SendCommand(sCmd);
     }
 }
-PUSH Recall_Preset_0_trig  { SendPresetRecall(0); }
-PUSH Recall_Preset_1_trig  { SendPresetRecall(1); }
-PUSH Recall_Preset_2_trig  { SendPresetRecall(2); }
-PUSH Recall_Preset_3_trig  { SendPresetRecall(3); }
-PUSH Recall_Preset_4_trig  { SendPresetRecall(4); }
-PUSH Recall_Preset_5_trig  { SendPresetRecall(5); }
-PUSH Recall_Preset_6_trig  { SendPresetRecall(6); }
-PUSH Recall_Preset_7_trig  { SendPresetRecall(7); }
-PUSH Recall_Preset_8_trig  { SendPresetRecall(8); }
-PUSH Recall_Preset_9_trig  { SendPresetRecall(9); }
-PUSH Recall_Preset_10_trig { SendPresetRecall(10); }
-PUSH Recall_Preset_11_trig { SendPresetRecall(11); }
-PUSH Recall_Preset_12_trig { SendPresetRecall(12); }
-PUSH Recall_Preset_13_trig { SendPresetRecall(13); }
-PUSH Recall_Preset_14_trig { SendPresetRecall(14); }
-PUSH Recall_Preset_15_trig { SendPresetRecall(15); }
+PUSH Recall_Preset_0_trig  { HandlePresetAction(0); }
+PUSH Recall_Preset_1_trig  { HandlePresetAction(1); }
+PUSH Recall_Preset_2_trig  { HandlePresetAction(2); }
+PUSH Recall_Preset_3_trig  { HandlePresetAction(3); }
+PUSH Recall_Preset_4_trig  { HandlePresetAction(4); }
+PUSH Recall_Preset_5_trig  { HandlePresetAction(5); }
+PUSH Recall_Preset_6_trig  { HandlePresetAction(6); }
+PUSH Recall_Preset_7_trig  { HandlePresetAction(7); }
+PUSH Recall_Preset_8_trig  { HandlePresetAction(8); }
+PUSH Recall_Preset_9_trig  { HandlePresetAction(9); }
+PUSH Recall_Preset_10_trig { HandlePresetAction(10); }
+PUSH Recall_Preset_11_trig { HandlePresetAction(11); }
+PUSH Recall_Preset_12_trig { HandlePresetAction(12); }
+PUSH Recall_Preset_13_trig { HandlePresetAction(13); }
+PUSH Recall_Preset_14_trig { HandlePresetAction(14); }
+PUSH Recall_Preset_15_trig { HandlePresetAction(15); }
 
 PUSH Clear_Preset_0_trig  { SendCommand("camera preset clear 0"); }
 PUSH Clear_Preset_1_trig  { SendCommand("camera preset clear 1"); }
@@ -799,7 +895,10 @@ PUSH WB_Mode_Indoor_trig   { SendCommand("camera ccu set white_balance_mode indo
 PUSH WB_Mode_Outdoor_trig  { SendCommand("camera ccu set white_balance_mode outdoor"); }
 PUSH WB_Mode_One_Push_trig { SendCommand("camera ccu set white_balance_mode one-push"); }
 PUSH WB_Mode_Manual_trig   { SendCommand("camera ccu set white_balance_mode manual"); }
-PUSH Query_All_Status_trig { CALL QueryAllStatus(); }
+THREADSAFE PUSH Query_All_Status_trig
+{
+    CALL QueryAllStatus();
+}
 
 
 //================================================================================
