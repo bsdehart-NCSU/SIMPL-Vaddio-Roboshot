@@ -319,10 +319,48 @@ FUNCTION ClearAllPresetFeedback()
 // This function sends a command to the camera, appending a carriage return.
 FUNCTION SendCommand(STRING sCommand)
 {
-    IF (g_bLoggedIn = 1)
+    IF (g_bLoggedIn)
     {
         To_Camera_tx$ = sCommand + TELNET_TERMINATOR;
         Print("Telnet TX: %s\n", sCommand);
+    }
+}
+
+// Clears the query tracking flags.
+FUNCTION ClearPendingQueries()
+{
+    g_bWaitingForResponse = 0;
+    g_sLastQuery = "";
+}
+
+// This function sends a query and sets up a timeout for the response.
+FUNCTION StartQuery(INTEGER nQueryType, STRING sQuery)
+{
+    IF (g_bWaitingForResponse = 1)
+    {
+        Debug_fb$ = "Query ignored, waiting for response.";
+        Print("Query ignored, waiting for response.\n");
+        RETURN;
+    }
+
+    g_nLastQuerySent = nQueryType;
+    g_bWaitingForResponse = 1;
+
+    IF (g_bLoggedIn = 1)
+    {
+        To_Camera_tx$ = sQuery + TELNET_TERMINATOR;
+        Print("Telnet TX: %s\n", sQuery);
+        Debug_fb$ = "TX: " + sQuery;
+    }
+
+    WAIT(RESPONSE_TIMEOUT_HS, Response_Timeout_Handler)
+    {
+        IF (g_bWaitingForResponse = 1)
+        {
+            Debug_fb$ = "Timeout waiting for response.";
+            Print("Timeout waiting for response.\n");
+            CALL ClearPendingQueries();
+        }
     }
 }
 
@@ -331,8 +369,7 @@ FUNCTION SendCommandAndQuery(STRING sCommand, INTEGER nQueryType, STRING sQuery)
 {
     CALL SendCommand(sCommand);
     DELAY(COMMAND_DELAY_MS);
-    g_nLastQuerySent = nQueryType;
-    CALL SendCommand(sQuery);
+    CALL StartQuery(nQueryType, sQuery);
 }
 
 // Sets a specific preset feedback LED
@@ -475,20 +512,44 @@ STRING_FUNCTION FormatStringAsHex(STRING sIn)
     RETURN(sOut);
 }
 
-// Clears the query tracking flags.
-FUNCTION ClearPendingQueries()
-{
-    g_bWaitingForResponse = 0;
-    g_sLastQuery = "";
-}
-
 // Sets the feedback for the preset mode buttons
 FUNCTION UpdatePresetModeFeedback()
 {
-    Is_Preset_Mode_PTZF_Only_fb = (g_nPresetStoreAction = PRESET_ACTION_SET);
-    Is_Preset_Mode_PTZF_CCU_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_SCENE);
-    Is_Preset_Mode_PTZF_TriSync_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC);
-    Is_Preset_Mode_PTZF_CCU_TriSync_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE);
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET)
+    {
+        Is_Preset_Mode_PTZF_Only_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_Only_fb = 0;
+    }
+
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET_SCENE)
+    {
+        Is_Preset_Mode_PTZF_CCU_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_CCU_fb = 0;
+    }
+
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC)
+    {
+        Is_Preset_Mode_PTZF_TriSync_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_TriSync_fb = 0;
+    }
+
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE)
+    {
+        Is_Preset_Mode_PTZF_CCU_TriSync_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_CCU_TriSync_fb = 0;
+    }
 }
 
 FUNCTION UpdateCCUSceneFeedback()
@@ -558,8 +619,23 @@ FUNCTION UpdateCAMIDJFeedback()
     C2N_CAMIDJ_Iris_Auto_Button_Is_Active_fb = Is_AE_Mode_Auto_fb;
     C2N_CAMIDJ_Iris_Manual_Button_Is_Active_fb = !Is_AE_Mode_Auto_fb;
     
-    C2N_CAMIDJ_Speed_Fast_Is_Active_fb = (g_nCAMIDJ_SpeedMode = SPEED_FAST);
-    C2N_CAMIDJ_Speed_Slow_Is_Active_fb = (g_nCAMIDJ_SpeedMode = SPEED_SLOW);
+    IF (g_nCAMIDJ_SpeedMode = SPEED_FAST)
+    {
+        C2N_CAMIDJ_Speed_Fast_Is_Active_fb = 1;
+    }
+    ELSE
+    {
+        C2N_CAMIDJ_Speed_Fast_Is_Active_fb = 0;
+    }
+
+    IF (g_nCAMIDJ_SpeedMode = SPEED_SLOW)
+    {
+        C2N_CAMIDJ_Speed_Slow_Is_Active_fb = 1;
+    }
+    ELSE
+    {
+        C2N_CAMIDJ_Speed_Slow_Is_Active_fb = 0;
+    }
 
     SWITCH (g_nCAMIDJ_Mode)
     {
@@ -608,7 +684,14 @@ FUNCTION StartFocusLedFlash()
         ELSE
         {
             // If camera is in AUTO focus, the LED is solid ON only when the joystick is in Focus Mode.
-            C2N_CAMIDJ_Focus_Button_Is_Active_fb = (g_nCAMIDJ_Mode = MODE_FOCUS);
+            IF (g_nCAMIDJ_Mode = MODE_FOCUS)
+            {
+                C2N_CAMIDJ_Focus_Button_Is_Active_fb = 1;
+            }
+            ELSE
+            {
+                C2N_CAMIDJ_Focus_Button_Is_Active_fb = 0;
+            }
         }
         
         // Reschedule this function to run again
@@ -866,25 +949,25 @@ FUNCTION QueryAllStatus()
     {
         Debug_fb$ = "Querying All Statuses...";
         Print("QueryAllStatus: Beginning full status poll.\n");
-        g_nLastQuerySent = QUERY_STANDBY;          SendCommand("camera standby get");           DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_FOCUS_MODE;       SendCommand("camera focus mode get");        DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_PAN_POS;          SendCommand("camera pan get");               DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_TILT_POS;         SendCommand("camera tilt get");              DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_ZOOM_POS;         SendCommand("camera zoom get");              DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_AE_MODE;          SendCommand("camera ccu get auto_iris");     DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_IRIS;             SendCommand("camera ccu get iris");            DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_GAIN;             SendCommand("camera ccu get gain");            DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_R_GAIN;           SendCommand("camera ccu get red_gain");        DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_B_GAIN;           SendCommand("camera ccu get blue_gain");       DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_DETAIL;           SendCommand("camera ccu get detail");          DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_CHROMA;           SendCommand("camera ccu get chroma");          DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_GAMMA;            SendCommand("camera ccu get gamma");           DELAY(COMMAND_DELAY_MS);
-		g_nLastQuerySent = QUERY_WB_MODE;          SendCommand("camera ccu get auto_white_balance"); DELAY(COMMAND_DELAY_MS);	
-        g_nLastQuerySent = QUERY_BACKLIGHT;        SendCommand("camera ccu get backlight_compensation"); DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_WDR;              SendCommand("camera ccu get wide_dynamic_range"); DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_LED_STATUS;       SendCommand("camera led get");                 DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_VERSION;          SendCommand("version");                      DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_NETWORK_SETTINGS; SendCommand("network settings get");
+        StartQuery(QUERY_STANDBY, "camera standby get");           DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_FOCUS_MODE, "camera focus mode get");        DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_PAN_POS, "camera pan get");               DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_TILT_POS, "camera tilt get");              DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_ZOOM_POS, "camera zoom get");              DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_AE_MODE, "camera ccu get auto_iris");     DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_IRIS, "camera ccu get iris");            DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_GAIN, "camera ccu get gain");            DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_R_GAIN, "camera ccu get red_gain");        DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_B_GAIN, "camera ccu get blue_gain");       DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_DETAIL, "camera ccu get detail");          DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_CHROMA, "camera ccu get chroma");          DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_GAMMA, "camera ccu get gamma");           DELAY(COMMAND_DELAY_MS);
+		StartQuery(QUERY_WB_MODE, "camera ccu get auto_white_balance"); DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_BACKLIGHT, "camera ccu get backlight_compensation"); DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_WDR, "camera ccu get wide_dynamic_range"); DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_LED_STATUS, "camera led get");                 DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_VERSION, "version");                      DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_NETWORK_SETTINGS, "network settings get");
         Print("QueryAllStatus: Full status poll complete.\n");
     }
     ELSE
@@ -927,7 +1010,14 @@ SIGNED_LONG_INTEGER_FUNCTION ParsePtzValue(STRING data)
     STRING sIntegerPart[10], sFractionalPart[5];
     INTEGER nDecimalPos, bIsNegative, i;
 
-    bIsNegative = (FIND("-", data) > 0);
+    IF (FIND("-", data) > 0)
+    {
+        bIsNegative = 1;
+    }
+    ELSE
+    {
+        bIsNegative = 0;
+    }
     sNumber = "";
 
     // Build a clean string of only digits and the decimal point
@@ -1016,53 +1106,111 @@ FUNCTION ParseResponse(STRING sResponse)
     // --- Strict, ordered IF/ELSE IF chain to handle all known responses ---
     IF (FIND("auto_focus:", sResponse) > 0)
     {
-        Is_Auto_Focus_On_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            Is_Auto_Focus_On_fb = 1;
+        }
+        ELSE
+        {
+            Is_Auto_Focus_On_fb = 0;
+        }
         Debug_fb$ = "FB: AF Parsed " + sResponse;
         CALL UpdateCAMIDJFeedback();
+        ClearPendingQueries();
     }
     ELSE IF (FIND("auto_white_balance", sResponse) > 0)
     {
-        Auto_WB_Is_On_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            Auto_WB_Is_On_fb = 1;
+        }
+        ELSE
+        {
+            Auto_WB_Is_On_fb = 0;
+        }
         Debug_fb$ = "FB: WB Parsed " + sResponse;
+        ClearPendingQueries();
     }
     ELSE IF (FIND("auto_iris", sResponse) > 0)
     {
-        Is_AE_Mode_Auto_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            Is_AE_Mode_Auto_fb = 1;
+        }
+        ELSE
+        {
+            Is_AE_Mode_Auto_fb = 0;
+        }
         Debug_fb$ = "FB: AE Parsed " + sResponse;
         CALL UpdateCAMIDJFeedback();
+        ClearPendingQueries();
     }
     ELSE IF (FIND("standby:", sResponse) > 0)
     {
-        Is_On_fb = (FIND("off", sResponse) > 0);
+        IF (FIND("off", sResponse) > 0)
+        {
+            Is_On_fb = 0;
+        }
+        ELSE
+        {
+            Is_On_fb = 1;
+        }
         Is_Off_fb = !Is_On_fb;
         Debug_fb$ = "FB: Standby Parsed " + sResponse;
+        ClearPendingQueries();
     }
     ELSE IF (FIND("backlight_compensation", sResponse) > 0)
     {
-        Backlight_Is_On_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            Backlight_Is_On_fb = 1;
+        }
+        ELSE
+        {
+            Backlight_Is_On_fb = 0;
+        }
         Debug_fb$ = "FB: Backlight Parsed " + sResponse;
+        ClearPendingQueries();
     }
     ELSE IF (FIND("wide_dynamic_range", sResponse) > 0)
     {
-        WDR_Is_On_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            WDR_Is_On_fb = 1;
+        }
+        ELSE
+        {
+            WDR_Is_On_fb = 0;
+        }
         Debug_fb$ = "FB: WDR Parsed " + sResponse;
+        ClearPendingQueries();
     }
     ELSE IF (FIND("System Version", sResponse) > 0)
     {
         nPos = FIND(":", sResponse);
         Model_Name_fb$ = TRIM_RESPONSE(RIGHT(sResponse, LEN(sResponse) - nPos));
         Debug_fb$ = "FB: Model Parsed";
+        ClearPendingQueries();
     }
     ELSE IF (FIND("IP Address", sResponse) > 0)
     {
         nPos = FIND(":", sResponse);
         IP_Address_fb$ = TRIM_RESPONSE(RIGHT(sResponse, LEN(sResponse) - nPos));
         Debug_fb$ = "FB: IP Parsed";
+        ClearPendingQueries();
     }
     ELSE IF (FIND("led:", sResponse) > 0)
     {
-        Is_LED_On_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            Is_LED_On_fb = 1;
+        }
+        ELSE
+        {
+            Is_LED_On_fb = 0;
+        }
         Debug_fb$ = "FB: LED Parsed " + sResponse;
+        ClearPendingQueries();
     }
     // Handle keyword-less PTZ values
     ELSE IF (g_nLastQuerySent = QUERY_PAN_POS || g_nLastQuerySent = QUERY_TILT_POS || g_nLastQuerySent = QUERY_ZOOM_POS)
@@ -1088,6 +1236,7 @@ FUNCTION ParseResponse(STRING sResponse)
         ELSE IF (g_nLastQuerySent = QUERY_TILT_POS) { Tilt_Position_fb = nClampedValue; Debug_fb$ = "FB: Tilt (L) = " + LTOA(lReceivedValue); }
         ELSE IF (g_nLastQuerySent = QUERY_ZOOM_POS) { Zoom_Position_fb = nClampedValue; Debug_fb$ = "FB: Zoom (L) = " + LTOA(lReceivedValue); }
         g_nLastQuerySent = QUERY_NONE;
+        ClearPendingQueries();
     }
     // Handle simple key value pairs
     ELSE
@@ -1099,6 +1248,7 @@ FUNCTION ParseResponse(STRING sResponse)
             g_nLastKnownRedGain = ATOI(sValue);
             Red_Gain_fb = g_nLastKnownRedGain; 
             Debug_fb$ = "FB: Red Gain " + sValue;
+            ClearPendingQueries();
         }
         ELSE IF (FIND("blue_gain ", sResponse) > 0) 
         { 
@@ -1106,6 +1256,7 @@ FUNCTION ParseResponse(STRING sResponse)
             g_nLastKnownBlueGain = ATOI(sValue);
             Blue_Gain_fb = g_nLastKnownBlueGain;
             Debug_fb$ = "FB: Blue Gain " + sValue;
+            ClearPendingQueries();
         }
         ELSE IF (FIND("iris ", sResponse) > 0) 
         { 
@@ -1113,6 +1264,7 @@ FUNCTION ParseResponse(STRING sResponse)
             g_nLastKnownIrisLevel = ATOI(sValue);
             Iris_Level_fb = g_nLastKnownIrisLevel;
             Debug_fb$ = "FB: Iris " + sValue;
+            ClearPendingQueries();
         }
         ELSE IF (FIND("gain ", sResponse) > 0) 
         { 
@@ -1120,6 +1272,7 @@ FUNCTION ParseResponse(STRING sResponse)
             g_nLastKnownGainLevel = ATOI(sValue);
             Gain_Level_fb = g_nLastKnownGainLevel; 
             Debug_fb$ = "FB: Gain " + sValue;
+            ClearPendingQueries();
         }
         ELSE IF (FIND("detail ", sResponse) > 0) 
         { 
@@ -1127,6 +1280,7 @@ FUNCTION ParseResponse(STRING sResponse)
             g_nLastKnownDetailLevel = ATOI(sValue);
             Detail_Level_fb = g_nLastKnownDetailLevel; 
             Debug_fb$ = "FB: Detail " + sValue;
+            ClearPendingQueries();
         }
         ELSE IF (FIND("chroma ", sResponse) > 0)
         {
@@ -1134,6 +1288,7 @@ FUNCTION ParseResponse(STRING sResponse)
             g_nLastKnownChroma = ATOI(sValue);
             Chroma_fb = g_nLastKnownChroma;
             Debug_fb$ = "FB: Chroma " + sValue;
+            ClearPendingQueries();
         }
         ELSE IF (FIND("gamma ", sResponse) > 0)
         {
@@ -1141,6 +1296,7 @@ FUNCTION ParseResponse(STRING sResponse)
             g_nLastKnownGamma = AtoiSigned(sValue);
             Gamma_fb = g_nLastKnownGamma;
             Debug_fb$ = "FB: Gamma " + sValue;
+            ClearPendingQueries();
         }
     }
 }
@@ -1317,12 +1473,12 @@ THREADSAFE CHANGE From_Camera_rx$
 
 // --- Command PUSH Handlers (Telnet Version) ---
 
-PUSH Power_On_trig { SendCommand("camera standby off"); }
-PUSH Power_Off_trig { SendCommand("camera standby on"); }
+THREADSAFE PUSH Power_On_trig { SendCommand("camera standby off"); }
+THREADSAFE PUSH Power_Off_trig { SendCommand("camera standby on"); }
 
-PUSH Go_Home_trig { SendCommand("camera home"); }
+THREADSAFE PUSH Go_Home_trig { SendCommand("camera home"); }
 
-PUSH Pan_Left_trig
+THREADSAFE PUSH Pan_Left_trig
 {
     // Local variable declarations MUST come first
     STRING sCmd[50];
@@ -1337,7 +1493,7 @@ PUSH Pan_Left_trig
 }
 RELEASE Pan_Left_trig { SendCommand("camera pan stop"); }
 
-PUSH Pan_Right_trig
+THREADSAFE PUSH Pan_Right_trig
 {
     // Local variable declarations MUST come first
     STRING sCmd[50];
@@ -1352,7 +1508,7 @@ PUSH Pan_Right_trig
 }
 RELEASE Pan_Right_trig { SendCommand("camera pan stop"); }
 
-PUSH Tilt_Up_trig
+THREADSAFE PUSH Tilt_Up_trig
 {
     // Local variable declarations MUST come first
     STRING sCmd[50];
@@ -1367,7 +1523,7 @@ PUSH Tilt_Up_trig
 }
 RELEASE Tilt_Up_trig { SendCommand("camera tilt stop"); }
 
-PUSH Tilt_Down_trig
+THREADSAFE PUSH Tilt_Down_trig
 {
     // Local variable declarations MUST come first
     STRING sCmd[50];
@@ -1382,7 +1538,7 @@ PUSH Tilt_Down_trig
 }
 RELEASE Tilt_Down_trig { SendCommand("camera tilt stop"); }
 
-PUSH Zoom_In_trig
+THREADSAFE PUSH Zoom_In_trig
 {
     // Local variable declarations MUST come first
     STRING sCmd[50];
@@ -1397,7 +1553,7 @@ PUSH Zoom_In_trig
 }
 RELEASE Zoom_In_trig { SendCommand("camera zoom stop"); }
 
-PUSH Zoom_Out_trig
+THREADSAFE PUSH Zoom_Out_trig
 {
     // Local variable declarations MUST come first
     STRING sCmd[50];
@@ -1412,36 +1568,33 @@ PUSH Zoom_Out_trig
 }
 RELEASE Zoom_Out_trig { SendCommand("camera zoom stop"); }
 
-PUSH Query_All_Status_trig
+THREADSAFE PUSH Query_All_Status_trig
 {
     Debug_fb$ = "Manual Query All Triggered";
     CALL QueryAllStatus();
 }
 
-PUSH Auto_Focus_On_trig 
+THREADSAFE PUSH Auto_Focus_On_trig
 { 
     SendCommand("camera focus mode auto");
     DELAY(COMMAND_DELAY_MS);
-    g_nLastQuerySent = QUERY_FOCUS_MODE;
-    SendCommand("camera focus mode get");
+    StartQuery(QUERY_FOCUS_MODE, "camera focus mode get");
 }
 
-PUSH Auto_Focus_Off_trig 
+THREADSAFE PUSH Auto_Focus_Off_trig
 { 
     SendCommand("camera focus mode manual");
     DELAY(COMMAND_DELAY_MS);
-    g_nLastQuerySent = QUERY_FOCUS_MODE;
-    SendCommand("camera focus mode get");
+    StartQuery(QUERY_FOCUS_MODE, "camera focus mode get");
 }
 
-PUSH Auto_Focus_Toggle_trig 
+THREADSAFE PUSH Auto_Focus_Toggle_trig
 { 
     SendCommand("camera focus mode toggle");
     DELAY(COMMAND_DELAY_MS);
-    g_nLastQuerySent = QUERY_FOCUS_MODE;
-    SendCommand("camera focus mode get");
+    StartQuery(QUERY_FOCUS_MODE, "camera focus mode get");
 }
-PUSH Focus_Far_trig
+THREADSAFE PUSH Focus_Far_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nFocusSpeed;
@@ -1462,7 +1615,7 @@ PUSH Focus_Far_trig
 }
 RELEASE Focus_Far_trig { SendCommand("camera focus stop"); }
 
-PUSH Focus_Near_trig
+THREADSAFE PUSH Focus_Near_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nFocusSpeed;
@@ -1483,51 +1636,51 @@ PUSH Focus_Near_trig
 }
 RELEASE Focus_Near_trig { SendCommand("camera focus stop"); }
 
-PUSH Store_Next_Preset_trig
+THREADSAFE PUSH Store_Next_Preset_trig
 {
     g_bStoreModeActive = !g_bStoreModeActive;
     Store_Preset_Active_fb = g_bStoreModeActive;
 }
 
-PUSH Preset_Mode_PTZF_Only_trig          { g_nPresetStoreAction = PRESET_ACTION_SET;                 CALL UpdatePresetModeFeedback(); }
-PUSH Preset_Mode_PTZF_CCU_trig           { g_nPresetStoreAction = PRESET_ACTION_SET_SCENE;         CALL UpdatePresetModeFeedback(); }
-PUSH Preset_Mode_PTZF_TriSync_trig       { g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC;       CALL UpdatePresetModeFeedback(); }
-PUSH Preset_Mode_PTZF_CCU_TriSync_trig   { g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE; CALL UpdatePresetModeFeedback(); }
+THREADSAFE PUSH Preset_Mode_PTZF_Only_trig          { g_nPresetStoreAction = PRESET_ACTION_SET;                 CALL UpdatePresetModeFeedback(); }
+THREADSAFE PUSH Preset_Mode_PTZF_CCU_trig           { g_nPresetStoreAction = PRESET_ACTION_SET_SCENE;         CALL UpdatePresetModeFeedback(); }
+THREADSAFE PUSH Preset_Mode_PTZF_TriSync_trig       { g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC;       CALL UpdatePresetModeFeedback(); }
+THREADSAFE PUSH Preset_Mode_PTZF_CCU_TriSync_trig   { g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE; CALL UpdatePresetModeFeedback(); }
 // Recall/Store Preset Handlers
-PUSH Recall_Preset_0_trig  { HandlePresetAction(0); }
-PUSH Recall_Preset_1_trig  { HandlePresetAction(1); }
-PUSH Recall_Preset_2_trig  { HandlePresetAction(2); }
-PUSH Recall_Preset_3_trig  { HandlePresetAction(3); }
-PUSH Recall_Preset_4_trig  { HandlePresetAction(4); }
-PUSH Recall_Preset_5_trig  { HandlePresetAction(5); }
-PUSH Recall_Preset_6_trig  { HandlePresetAction(6); }
-PUSH Recall_Preset_7_trig  { HandlePresetAction(7); }
-PUSH Recall_Preset_8_trig  { HandlePresetAction(8); }
-PUSH Recall_Preset_9_trig  { HandlePresetAction(9); }
-PUSH Recall_Preset_10_trig { HandlePresetAction(10); }
-PUSH Recall_Preset_11_trig { HandlePresetAction(11); }
-PUSH Recall_Preset_12_trig { HandlePresetAction(12); }
-PUSH Recall_Preset_13_trig { HandlePresetAction(13); }
-PUSH Recall_Preset_14_trig { HandlePresetAction(14); }
-PUSH Recall_Preset_15_trig { HandlePresetAction(15); }
+THREADSAFE PUSH Recall_Preset_0_trig  { HandlePresetAction(0); }
+THREADSAFE PUSH Recall_Preset_1_trig  { HandlePresetAction(1); }
+THREADSAFE PUSH Recall_Preset_2_trig  { HandlePresetAction(2); }
+THREADSAFE PUSH Recall_Preset_3_trig  { HandlePresetAction(3); }
+THREADSAFE PUSH Recall_Preset_4_trig  { HandlePresetAction(4); }
+THREADSAFE PUSH Recall_Preset_5_trig  { HandlePresetAction(5); }
+THREADSAFE PUSH Recall_Preset_6_trig  { HandlePresetAction(6); }
+THREADSAFE PUSH Recall_Preset_7_trig  { HandlePresetAction(7); }
+THREADSAFE PUSH Recall_Preset_8_trig  { HandlePresetAction(8); }
+THREADSAFE PUSH Recall_Preset_9_trig  { HandlePresetAction(9); }
+THREADSAFE PUSH Recall_Preset_10_trig { HandlePresetAction(10); }
+THREADSAFE PUSH Recall_Preset_11_trig { HandlePresetAction(11); }
+THREADSAFE PUSH Recall_Preset_12_trig { HandlePresetAction(12); }
+THREADSAFE PUSH Recall_Preset_13_trig { HandlePresetAction(13); }
+THREADSAFE PUSH Recall_Preset_14_trig { HandlePresetAction(14); }
+THREADSAFE PUSH Recall_Preset_15_trig { HandlePresetAction(15); }
 
 // Clear Preset Handlers
-PUSH Clear_Preset_0_trig  { SendCommand("camera preset clear 1"); }
-PUSH Clear_Preset_1_trig  { SendCommand("camera preset clear 2"); }
-PUSH Clear_Preset_2_trig  { SendCommand("camera preset clear 3"); }
-PUSH Clear_Preset_3_trig  { SendCommand("camera preset clear 4"); }
-PUSH Clear_Preset_4_trig  { SendCommand("camera preset clear 5"); }
-PUSH Clear_Preset_5_trig  { SendCommand("camera preset clear 6"); }
-PUSH Clear_Preset_6_trig  { SendCommand("camera preset clear 7"); }
-PUSH Clear_Preset_7_trig  { SendCommand("camera preset clear 8"); }
-PUSH Clear_Preset_8_trig  { SendCommand("camera preset clear 9"); }
-PUSH Clear_Preset_9_trig  { SendCommand("camera preset clear 10"); }
-PUSH Clear_Preset_10_trig { SendCommand("camera preset clear 11"); }
-PUSH Clear_Preset_11_trig { SendCommand("camera preset clear 12"); }
-PUSH Clear_Preset_12_trig { SendCommand("camera preset clear 13"); }
-PUSH Clear_Preset_13_trig { SendCommand("camera preset clear 14"); }
-PUSH Clear_Preset_14_trig { SendCommand("camera preset clear 15"); }
-PUSH Clear_Preset_15_trig { SendCommand("camera preset clear 16"); }
+THREADSAFE PUSH Clear_Preset_0_trig  { SendCommand("camera preset clear 1"); }
+THREADSAFE PUSH Clear_Preset_1_trig  { SendCommand("camera preset clear 2"); }
+THREADSAFE PUSH Clear_Preset_2_trig  { SendCommand("camera preset clear 3"); }
+THREADSAFE PUSH Clear_Preset_3_trig  { SendCommand("camera preset clear 4"); }
+THREADSAFE PUSH Clear_Preset_4_trig  { SendCommand("camera preset clear 5"); }
+THREADSAFE PUSH Clear_Preset_5_trig  { SendCommand("camera preset clear 6"); }
+THREADSAFE PUSH Clear_Preset_6_trig  { SendCommand("camera preset clear 7"); }
+THREADSAFE PUSH Clear_Preset_7_trig  { SendCommand("camera preset clear 8"); }
+THREADSAFE PUSH Clear_Preset_8_trig  { SendCommand("camera preset clear 9"); }
+THREADSAFE PUSH Clear_Preset_9_trig  { SendCommand("camera preset clear 10"); }
+THREADSAFE PUSH Clear_Preset_10_trig { SendCommand("camera preset clear 11"); }
+THREADSAFE PUSH Clear_Preset_11_trig { SendCommand("camera preset clear 12"); }
+THREADSAFE PUSH Clear_Preset_12_trig { SendCommand("camera preset clear 13"); }
+THREADSAFE PUSH Clear_Preset_13_trig { SendCommand("camera preset clear 14"); }
+THREADSAFE PUSH Clear_Preset_14_trig { SendCommand("camera preset clear 15"); }
+THREADSAFE PUSH Clear_Preset_15_trig { SendCommand("camera preset clear 16"); }
 
 // CCU and Image Commands
 PUSH Trigger_One_Push_WB_Calibrate_trig
@@ -1538,7 +1691,7 @@ PUSH Trigger_One_Push_WB_Calibrate_trig
     SendCommand("camera ccu set auto_white_balance on");
     Print("WB Calibrate Trig: Toggled auto white balance off/on\n");
 }
-PUSH AE_Mode_Auto_trig
+THREADSAFE PUSH AE_Mode_Auto_trig
 {
 	CALL ClearCCUSceneFeedback();
     SendCommand("camera ccu set auto_iris on");
@@ -1547,7 +1700,7 @@ PUSH AE_Mode_Auto_trig
     SendCommand("camera ccu get auto_iris");
 }
 
-PUSH AE_Mode_Manual_trig
+THREADSAFE PUSH AE_Mode_Manual_trig
 {
 	CALL ClearCCUSceneFeedback();
     SendCommand("camera ccu set auto_iris off");
@@ -1555,7 +1708,7 @@ PUSH AE_Mode_Manual_trig
     g_nLastQuerySent = QUERY_AE_MODE;
     SendCommand("camera ccu get auto_iris");
 }
-PUSH Auto_WB_On_trig
+THREADSAFE PUSH Auto_WB_On_trig
 {
 	CALL ClearCCUSceneFeedback();
     SendCommand("camera ccu set auto_white_balance on");
@@ -1564,7 +1717,7 @@ PUSH Auto_WB_On_trig
     SendCommand("camera ccu get auto_white_balance");
 }
 
-PUSH Auto_WB_Off_trig
+THREADSAFE PUSH Auto_WB_Off_trig
 {
 	CALL ClearCCUSceneFeedback();
     SendCommand("camera ccu set auto_white_balance off");
@@ -1572,7 +1725,7 @@ PUSH Auto_WB_Off_trig
     g_nLastQuerySent = QUERY_WB_MODE;
     SendCommand("camera ccu get auto_white_balance");
 }
-PUSH Iris_Up_trig
+THREADSAFE PUSH Iris_Up_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewIris;
@@ -1587,7 +1740,7 @@ PUSH Iris_Up_trig
     Debug_fb$ = "Iris Up Trig: Sent '" + sCmd + "'";
     WAIT(5, IrisUpDelay) { g_bIrisCommandIsActive = 0; }
 }
-PUSH Iris_Down_trig
+THREADSAFE PUSH Iris_Down_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewIris;
@@ -1602,7 +1755,7 @@ PUSH Iris_Down_trig
     Debug_fb$ = "Iris Down Trig: Sent '" + sCmd + "'";
     WAIT(5, IrisDownDelay) { g_bIrisCommandIsActive = 0; }
 }
-PUSH Backlight_On_trig
+THREADSAFE PUSH Backlight_On_trig
 {
 	CALL ClearCCUSceneFeedback();
     SendCommand("camera ccu set backlight_compensation on");
@@ -1611,7 +1764,7 @@ PUSH Backlight_On_trig
     SendCommand("camera ccu get backlight_compensation");
 }
 
-PUSH Backlight_Off_trig
+THREADSAFE PUSH Backlight_Off_trig
 {
 	CALL ClearCCUSceneFeedback();
     SendCommand("camera ccu set backlight_compensation off");
@@ -1619,7 +1772,7 @@ PUSH Backlight_Off_trig
     g_nLastQuerySent = QUERY_BACKLIGHT;
     SendCommand("camera ccu get backlight_compensation");
 }
-PUSH WDR_On_trig
+THREADSAFE PUSH WDR_On_trig
 {
 	CALL ClearCCUSceneFeedback();
     SendCommand("camera ccu set wide_dynamic_range on");
@@ -1628,7 +1781,7 @@ PUSH WDR_On_trig
     SendCommand("camera ccu get wide_dynamic_range");
 }
 
-PUSH WDR_Off_trig
+THREADSAFE PUSH WDR_Off_trig
 {
 	CALL ClearCCUSceneFeedback();
     SendCommand("camera ccu set wide_dynamic_range off");
@@ -1636,7 +1789,7 @@ PUSH WDR_Off_trig
     g_nLastQuerySent = QUERY_WDR;
     SendCommand("camera ccu get wide_dynamic_range");
 }
-PUSH LED_On_trig
+THREADSAFE PUSH LED_On_trig
 {
     SendCommand("camera led on");
     DELAY(COMMAND_DELAY_MS);
@@ -1644,7 +1797,7 @@ PUSH LED_On_trig
     SendCommand("camera led get");
 }
 
-PUSH LED_Off_trig
+THREADSAFE PUSH LED_Off_trig
 {
     SendCommand("camera led off");
     DELAY(COMMAND_DELAY_MS);
@@ -1652,7 +1805,7 @@ PUSH LED_Off_trig
     SendCommand("camera led get");
 }
                     
-PUSH Gain_Up_trig
+THREADSAFE PUSH Gain_Up_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewGain;
@@ -1671,7 +1824,7 @@ PUSH Gain_Up_trig
     WAIT(5, GainUpDelay) { g_bGainCommandIsActive = 0; }
 }
 
-PUSH Gain_Down_trig
+THREADSAFE PUSH Gain_Down_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewGain;
@@ -1690,7 +1843,7 @@ PUSH Gain_Down_trig
     WAIT(5, GainDownDelay) { g_bGainCommandIsActive = 0; }
 }
 
-PUSH Detail_Up_trig
+THREADSAFE PUSH Detail_Up_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewDetail;
@@ -1709,7 +1862,7 @@ PUSH Detail_Up_trig
     WAIT(5, DetailUpDelay) { g_bDetailCommandIsActive = 0; }
 }
 
-PUSH Detail_Down_trig
+THREADSAFE PUSH Detail_Down_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewDetail;
@@ -1728,7 +1881,7 @@ PUSH Detail_Down_trig
     WAIT(5, DetailDownDelay) { g_bDetailCommandIsActive = 0; }
 }
 
-CHANGE Iris_Level_ain
+THREADSAFE CHANGE Iris_Level_ain
 {
 	CALL ClearCCUSceneFeedback();
     // Debounce to prevent flooding from a slider
@@ -1754,7 +1907,7 @@ CHANGE Iris_Level_ain
     }
 }
 
-CHANGE Gain_Level_ain
+THREADSAFE CHANGE Gain_Level_ain
 {
 	CALL ClearCCUSceneFeedback();
     // Debounce to prevent flooding from a slider
@@ -1780,7 +1933,7 @@ CHANGE Gain_Level_ain
     }
 }
 
-CHANGE Detail_Level_ain
+THREADSAFE CHANGE Detail_Level_ain
 {
 	CALL ClearCCUSceneFeedback();
     // Debounce to prevent flooding from a slider
@@ -1809,62 +1962,62 @@ CHANGE Detail_Level_ain
 }
 
 // CCU Scene Recalls
-PUSH Recall_CCU_Scene_Factory_1_trig 
+THREADSAFE PUSH Recall_CCU_Scene_Factory_1_trig
 { 
     SendCCUSceneRecall(0, 1); // 0=Factory
     DELAY(COMMAND_DELAY_MS);
     CALL QueryAllStatus();
 }
-PUSH Recall_CCU_Scene_Factory_2_trig 
+THREADSAFE PUSH Recall_CCU_Scene_Factory_2_trig
 { 
     SendCCUSceneRecall(0, 2);
     DELAY(COMMAND_DELAY_MS);
     CALL QueryAllStatus();
 }
-PUSH Recall_CCU_Scene_Factory_3_trig 
+THREADSAFE PUSH Recall_CCU_Scene_Factory_3_trig
 { 
     SendCCUSceneRecall(0, 3);
     DELAY(COMMAND_DELAY_MS);
     CALL QueryAllStatus();
 }
-PUSH Recall_CCU_Scene_Factory_4_trig 
+THREADSAFE PUSH Recall_CCU_Scene_Factory_4_trig
 { 
     SendCCUSceneRecall(0, 4);
     DELAY(COMMAND_DELAY_MS);
     CALL QueryAllStatus();
 }
-PUSH Recall_CCU_Scene_Factory_5_trig 
+THREADSAFE PUSH Recall_CCU_Scene_Factory_5_trig
 { 
     SendCCUSceneRecall(0, 5);
     DELAY(COMMAND_DELAY_MS);
     CALL QueryAllStatus();
 }
-PUSH Recall_CCU_Scene_Factory_6_trig 
+THREADSAFE PUSH Recall_CCU_Scene_Factory_6_trig
 { 
     SendCCUSceneRecall(0, 6);
     DELAY(COMMAND_DELAY_MS);
     CALL QueryAllStatus();
 }
-PUSH Recall_CCU_Scene_Custom_1_trig  
+THREADSAFE PUSH Recall_CCU_Scene_Custom_1_trig
 { 
     SendCCUSceneRecall(1, 1); // 1=Custom
     DELAY(COMMAND_DELAY_MS);
     CALL QueryAllStatus();
 }
-PUSH Recall_CCU_Scene_Custom_2_trig  
+THREADSAFE PUSH Recall_CCU_Scene_Custom_2_trig
 { 
     SendCCUSceneRecall(1, 2);
     DELAY(COMMAND_DELAY_MS);
     CALL QueryAllStatus();
 }
-PUSH Recall_CCU_Scene_Custom_3_trig  
+THREADSAFE PUSH Recall_CCU_Scene_Custom_3_trig
 { 
     SendCCUSceneRecall(1, 3);
     DELAY(COMMAND_DELAY_MS);
     CALL QueryAllStatus();
 }
 
-PUSH Red_Gain_Up_trig
+THREADSAFE PUSH Red_Gain_Up_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewGain;
@@ -1883,7 +2036,7 @@ PUSH Red_Gain_Up_trig
     WAIT(5, RedGainUpDelay) { g_bRedGainCommandIsActive = 0; }
 }
 
-PUSH Red_Gain_Down_trig
+THREADSAFE PUSH Red_Gain_Down_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewGain;
@@ -1902,7 +2055,7 @@ PUSH Red_Gain_Down_trig
     WAIT(5, RedGainDownDelay) { g_bRedGainCommandIsActive = 0; }
 }
 
-CHANGE Red_Gain_ain
+THREADSAFE CHANGE Red_Gain_ain
 {
 	CALL ClearCCUSceneFeedback();
     // Debounce to prevent flooding from a slider
@@ -1930,7 +2083,7 @@ CHANGE Red_Gain_ain
     }
 }
 
-PUSH Blue_Gain_Up_trig
+THREADSAFE PUSH Blue_Gain_Up_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewGain;
@@ -1949,7 +2102,7 @@ PUSH Blue_Gain_Up_trig
     WAIT(5, BlueGainUpDelay) { g_bBlueGainCommandIsActive = 0; }
 }
 
-PUSH Blue_Gain_Down_trig
+THREADSAFE PUSH Blue_Gain_Down_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewGain;
@@ -1968,7 +2121,7 @@ PUSH Blue_Gain_Down_trig
     WAIT(5, BlueGainDownDelay) { g_bBlueGainCommandIsActive = 0; }
 }
 
-CHANGE Blue_Gain_ain
+THREADSAFE CHANGE Blue_Gain_ain
 {
 	CALL ClearCCUSceneFeedback();
     // Debounce to prevent flooding from a slider
@@ -1996,7 +2149,7 @@ CHANGE Blue_Gain_ain
     }
 }
 
-PUSH Chroma_Up_trig
+THREADSAFE PUSH Chroma_Up_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewChroma;
@@ -2015,7 +2168,7 @@ PUSH Chroma_Up_trig
     WAIT(5, ChromaUpDelay) { g_bChromaCommandIsActive = 0; }
 }
 
-PUSH Chroma_Down_trig
+THREADSAFE PUSH Chroma_Down_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     INTEGER nNewChroma;
@@ -2034,7 +2187,7 @@ PUSH Chroma_Down_trig
     WAIT(5, ChromaDownDelay) { g_bChromaCommandIsActive = 0; }
 }
 
-CHANGE Chroma_ain
+THREADSAFE CHANGE Chroma_ain
 {
 	CALL ClearCCUSceneFeedback();
     // Debounce to prevent flooding from a slider
@@ -2062,7 +2215,7 @@ CHANGE Chroma_ain
     }
 }
 
-PUSH Gamma_Up_trig
+THREADSAFE PUSH Gamma_Up_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     SIGNED_INTEGER nNewGamma;
@@ -2081,7 +2234,7 @@ PUSH Gamma_Up_trig
     WAIT(5, GammaUpDelay) { g_bGammaCommandIsActive = 0; }
 }
 
-PUSH Gamma_Down_trig
+THREADSAFE PUSH Gamma_Down_trig
 {
     STRING sCmd[MAX_COMMAND_SIZE];
     SIGNED_INTEGER nNewGamma;
@@ -2100,7 +2253,7 @@ PUSH Gamma_Down_trig
     WAIT(5, GammaDownDelay) { g_bGammaCommandIsActive = 0; }
 }
 
-CHANGE Gamma_ain
+THREADSAFE CHANGE Gamma_ain
 {
 	CALL ClearCCUSceneFeedback();
     // Debounce to prevent flooding from a slider
@@ -2452,6 +2605,7 @@ FUNCTION MAIN()
     // Initialize volatile CAMIDJ state
     g_nCAMIDJ_Mode = MODE_NONE;
     g_bJoystickIsActive = 0; g_bWheelIsMoving = 0; g_bIsProcessingSpeedAdjust = 0;
+    g_nLastQuerySent = QUERY_NONE;
 
     g_bIrisCommandIsActive = 0;
     g_bGainCommandIsActive = 0;

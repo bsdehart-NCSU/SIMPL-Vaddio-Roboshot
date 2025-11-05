@@ -333,10 +333,38 @@ FUNCTION SendPresetSpeedCommand(INTEGER nPanSpeed, INTEGER nTiltSpeed, INTEGER n
 // Sets the feedback for the preset mode buttons
 FUNCTION UpdatePresetModeFeedback()
 {
-    Is_Preset_Mode_PTZF_Only_fb = (g_nPresetStoreAction = PRESET_ACTION_SET);
-    Is_Preset_Mode_PTZF_CCU_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_SCENE);
-    Is_Preset_Mode_PTZF_TriSync_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC);
-    Is_Preset_Mode_PTZF_CCU_TriSync_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE);
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET)
+    {
+        Is_Preset_Mode_PTZF_Only_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_Only_fb = 0;
+    }
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET_SCENE)
+    {
+        Is_Preset_Mode_PTZF_CCU_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_CCU_fb = 0;
+    }
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC)
+    {
+        Is_Preset_Mode_PTZF_TriSync_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_TriSync_fb = 0;
+    }
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE)
+    {
+        Is_Preset_Mode_PTZF_CCU_TriSync_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_CCU_TriSync_fb = 0;
+    }
 }
 
 // --- Feedback Processing Functions ---
@@ -569,21 +597,21 @@ FUNCTION ProcessWBModeFeedback(STRING data)
 {
     INTEGER nMode;
     nMode = BYTE(data, 3);
-    Is_WB_Mode_Auto_fb = (nMode = 0);
-    Is_WB_Mode_Indoor_fb = (nMode = 1);
-    Is_WB_Mode_Outdoor_fb = (nMode = 2);
-    Is_WB_Mode_One_Push_fb = (nMode = 3);
-    Is_WB_Mode_Manual_fb = (nMode = 5);
+    IF (nMode = 0) { Is_WB_Mode_Auto_fb = 1; } ELSE { Is_WB_Mode_Auto_fb = 0; }
+    IF (nMode = 1) { Is_WB_Mode_Indoor_fb = 1; } ELSE { Is_WB_Mode_Indoor_fb = 0; }
+    IF (nMode = 2) { Is_WB_Mode_Outdoor_fb = 1; } ELSE { Is_WB_Mode_Outdoor_fb = 0; }
+    IF (nMode = 3) { Is_WB_Mode_One_Push_fb = 1; } ELSE { Is_WB_Mode_One_Push_fb = 0; }
+    IF (nMode = 5) { Is_WB_Mode_Manual_fb = 1; } ELSE { Is_WB_Mode_Manual_fb = 0; }
 }
 
 FUNCTION ProcessPresetModeFeedback(STRING data)
 {
     INTEGER nMode;
     nMode = BYTE(data, 3);
-    Is_Preset_Mode_PTZF_CCU_TriSync_fb = (nMode = 0);
-    Is_Preset_Mode_PTZF_CCU_fb = (nMode = 1);
-    Is_Preset_Mode_PTZF_TriSync_fb = (nMode = 2);
-    Is_Preset_Mode_PTZF_Only_fb = (nMode = 3);
+    IF (nMode = 0) { Is_Preset_Mode_PTZF_CCU_TriSync_fb = 1; } ELSE { Is_Preset_Mode_PTZF_CCU_TriSync_fb = 0; }
+    IF (nMode = 1) { Is_Preset_Mode_PTZF_CCU_fb = 1; } ELSE { Is_Preset_Mode_PTZF_CCU_fb = 0; }
+    IF (nMode = 2) { Is_Preset_Mode_PTZF_TriSync_fb = 1; } ELSE { Is_Preset_Mode_PTZF_TriSync_fb = 0; }
+    IF (nMode = 3) { Is_Preset_Mode_PTZF_Only_fb = 1; } ELSE { Is_Preset_Mode_PTZF_Only_fb = 0; }
 }
 
 FUNCTION ProcessPresetStatusFeedback(STRING data)
@@ -769,7 +797,7 @@ THREADSAFE PUSH Video_Mute_Toggle_trig
     CALL SendCommandAndQuery("\x04\x75\x10", "\x04\x75");
 }
 
-PUSH Pan_Left_trig
+THREADSAFE PUSH Pan_Left_trig
 {
     STRING sCmd[10];
     INTEGER nPanSpeed, nTiltSpeed;
@@ -794,7 +822,7 @@ RELEASE Pan_Left_trig
     CALL SendCommand("\x06\x01\x00\x00\x03\x03");
 }
 
-PUSH Pan_Right_trig
+THREADSAFE PUSH Pan_Right_trig
 {
     STRING sCmd[10];
     INTEGER nPanSpeed, nTiltSpeed;
@@ -820,7 +848,7 @@ RELEASE Pan_Right_trig
     CALL SendCommand("\x06\x01\x00\x00\x03\x03");
 }
 
-PUSH Tilt_Up_trig
+THREADSAFE PUSH Tilt_Up_trig
 {
     STRING sCmd[10];
     INTEGER nPanSpeed, nTiltSpeed;
@@ -846,7 +874,7 @@ RELEASE Tilt_Up_trig
     CALL SendCommand("\x06\x01\x00\x00\x03\x03");
 }
 
-PUSH Tilt_Down_trig
+THREADSAFE PUSH Tilt_Down_trig
 {
     STRING sCmd[10];
     INTEGER nPanSpeed, nTiltSpeed;
@@ -872,19 +900,19 @@ RELEASE Tilt_Down_trig
     CALL SendCommand("\x06\x01\x00\x00\x03\x03");
 }
 
-PUSH Pan_Tilt_Stop_trig
+THREADSAFE PUSH Pan_Tilt_Stop_trig
 {
     STRING sCmd[10];
     MAKESTRING(sCmd, "\x06\x01%s%s\x03\x03", CHR(Pan_Speed_ain), CHR(Tilt_Speed_ain));
     CALL SendCommand(sCmd);
 }
-PUSH Go_Home_trig
+THREADSAFE PUSH Go_Home_trig
 {
     CALL ClearAllPresetFeedback();
     CALL SendCommand("\x06\x04");
 }
 
-PUSH Zoom_In_trig
+THREADSAFE PUSH Zoom_In_trig
 {
     STRING sCmd[10];
     INTEGER nZoomSpeed;
@@ -904,7 +932,7 @@ RELEASE Zoom_In_trig
     CALL SendCommand("\x04\x07\x00");
 }
 
-PUSH Zoom_Out_trig
+THREADSAFE PUSH Zoom_Out_trig
 {
     STRING sCmd[10];
     INTEGER nZoomSpeed;
@@ -925,12 +953,12 @@ RELEASE Zoom_Out_trig
     CALL SendCommand("\x04\x07\x00");
 }
 
-PUSH Zoom_Stop_trig
+THREADSAFE PUSH Zoom_Stop_trig
 {
     CALL SendCommand("\x04\x07\x00");
 }
 
-PUSH Set_Zoom_Position_trig
+THREADSAFE PUSH Set_Zoom_Position_trig
 {
     STRING sCmd[10];
     INTEGER v,p,q,r,s_n;
@@ -944,7 +972,7 @@ PUSH Set_Zoom_Position_trig
     CALL SendCommand(sCmd);
 }
 
-PUSH Focus_Far_trig
+THREADSAFE PUSH Focus_Far_trig
 {
     STRING sCmd[10];
     INTEGER nFocusSpeed;
@@ -968,7 +996,7 @@ RELEASE Focus_Far_trig
     CALL SendCommand("\x04\x08\x00");
 }
 
-PUSH Focus_Near_trig
+THREADSAFE PUSH Focus_Near_trig
 {
     STRING sCmd[10];
     INTEGER nFocusSpeed;
@@ -992,7 +1020,7 @@ RELEASE Focus_Near_trig
     CALL SendCommand("\x04\x08\x00");
 }
 
-PUSH Focus_Stop_trig
+THREADSAFE PUSH Focus_Stop_trig
 {
     CALL SendCommand("\x04\x08\x00");
 }

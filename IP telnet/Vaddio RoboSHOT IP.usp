@@ -208,13 +208,51 @@ INTEGER g_bStoreModeActive, g_nCurrentPreset, g_nRecalledPreset;
 INTEGER g_bIsTallyOn, g_nPresetStoreAction, g_nTempNewValue;
 STRING g_sRxBuffer[4096]; // New persistent buffer for incoming data
 INTEGER g_nLastQuerySent;
+INTEGER g_bWaitingForResponse;
 
 
 //================================================================================
 // HELPER FUNCTIONS
 //================================================================================
 
-// This function sends a command to the camera, appending the Telnet terminator.
+// This function clears the query tracking flags.
+FUNCTION ClearPendingQueries()
+{
+    g_bWaitingForResponse = 0;
+}
+
+// This function sends a query and sets up a timeout for the response.
+FUNCTION StartQuery(INTEGER nQueryType, STRING sQuery)
+{
+    IF (g_bWaitingForResponse = 1)
+    {
+        Debug_fb$ = "Query ignored, waiting for response.";
+        Print("Query ignored, waiting for response.\n");
+        RETURN;
+    }
+
+    g_nLastQuerySent = nQueryType;
+    g_bWaitingForResponse = 1;
+
+    IF (g_bLoggedIn = 1)
+    {
+        To_Camera_tx$ = sQuery + TELNET_TERMINATOR;
+        Print("Telnet TX: %s\n", sQuery);
+        Debug_fb$ = "TX: " + sQuery;
+    }
+
+    WAIT(RESPONSE_TIMEOUT_HS, Response_Timeout_Handler)
+    {
+        IF (g_bWaitingForResponse = 1)
+        {
+            Debug_fb$ = "Timeout waiting for response.";
+            Print("Timeout waiting for response.\n");
+            ClearPendingQueries();
+        }
+    }
+}
+
+// This function sends a regular command (not an inquiry).
 FUNCTION SendCommand(STRING sCommand)
 {
     IF (g_bLoggedIn = 1)
@@ -223,6 +261,14 @@ FUNCTION SendCommand(STRING sCommand)
         Print("Telnet TX: %s\n", sCommand);
         Debug_fb$ = "TX: " + sCommand;
     }
+}
+
+// Sends a command then immediately issues a query to get updated status.
+FUNCTION SendCommandAndQuery(STRING sCommand, INTEGER nQueryType, STRING sQuery)
+{
+    CALL SendCommand(sCommand);
+    DELAY(COMMAND_DELAY_MS);
+    CALL StartQuery(nQueryType, sQuery);
 }
 
 // Removes non-printable characters from a string.
@@ -291,10 +337,38 @@ FUNCTION UpdatePresetFeedback(INTEGER nPreset)
 // Sets the feedback for the preset mode buttons
 FUNCTION UpdatePresetModeFeedback()
 {
-    Is_Preset_Mode_PTZF_Only_fb = (g_nPresetStoreAction = PRESET_ACTION_SET);
-    Is_Preset_Mode_PTZF_CCU_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_SCENE);
-    Is_Preset_Mode_PTZF_TriSync_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC);
-    Is_Preset_Mode_PTZF_CCU_TriSync_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE);
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET)
+    {
+        Is_Preset_Mode_PTZF_Only_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_Only_fb = 0;
+    }
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET_SCENE)
+    {
+        Is_Preset_Mode_PTZF_CCU_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_CCU_fb = 0;
+    }
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC)
+    {
+        Is_Preset_Mode_PTZF_TriSync_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_TriSync_fb = 0;
+    }
+    IF (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE)
+    {
+        Is_Preset_Mode_PTZF_CCU_TriSync_fb = 1;
+    }
+    ELSE
+    {
+        Is_Preset_Mode_PTZF_CCU_TriSync_fb = 0;
+    }
 }
 
 // --- Feedback Processing Functions ---
@@ -333,21 +407,21 @@ FUNCTION QueryAllStatus()
     IF (g_bLoggedIn = 1)
     {
         Debug_fb$ = "Querying All Statuses...";
-        g_nLastQuerySent = QUERY_STANDBY;          SendCommand("camera standby get");           DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_FOCUS_MODE;       SendCommand("camera focus mode get");        DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_PAN_POS;          SendCommand("camera pan get");               DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_TILT_POS;         SendCommand("camera tilt get");              DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_ZOOM_POS;         SendCommand("camera zoom get");              DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_AE_MODE;          SendCommand("camera ccu get auto_iris");     DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_IRIS;             SendCommand("camera ccu get iris");            DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_GAIN;             SendCommand("camera ccu get gain");            DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_R_GAIN;           SendCommand("camera ccu get red_gain");        DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_B_GAIN;           SendCommand("camera ccu get blue_gain");       DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_DETAIL;           SendCommand("camera ccu get detail");          DELAY(COMMAND_DELAY_MS);
-		g_nLastQuerySent = QUERY_WB_MODE;          SendCommand("camera ccu get auto_white_balance"); DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_WDR;              SendCommand("camera ccu get wide_dynamic_range"); DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_VERSION;          SendCommand("version");                      DELAY(COMMAND_DELAY_MS);
-        g_nLastQuerySent = QUERY_NETWORK_SETTINGS; SendCommand("network settings get");
+        StartQuery(QUERY_STANDBY, "camera standby get");           DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_FOCUS_MODE, "camera focus mode get");        DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_PAN_POS, "camera pan get");               DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_TILT_POS, "camera tilt get");              DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_ZOOM_POS, "camera zoom get");              DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_AE_MODE, "camera ccu get auto_iris");     DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_IRIS, "camera ccu get iris");            DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_GAIN, "camera ccu get gain");            DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_R_GAIN, "camera ccu get red_gain");        DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_B_GAIN, "camera ccu get blue_gain");       DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_DETAIL, "camera ccu get detail");          DELAY(COMMAND_DELAY_MS);
+		StartQuery(QUERY_WB_MODE, "camera ccu get auto_white_balance"); DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_WDR, "camera ccu get wide_dynamic_range"); DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_VERSION, "version");                      DELAY(COMMAND_DELAY_MS);
+        StartQuery(QUERY_NETWORK_SETTINGS, "network settings get");
     }
 }
 
@@ -357,7 +431,14 @@ SIGNED_LONG_INTEGER_FUNCTION ParsePtzValue(STRING data)
     STRING sNumber[20];
     STRING sIntegerPart[10], sFractionalPart[5];
     INTEGER nDecimalPos, bIsNegative, i;
-    bIsNegative = (FIND("-", data) > 0);
+    IF (FIND("-", data) > 0)
+    {
+        bIsNegative = 1;
+    }
+    ELSE
+    {
+        bIsNegative = 0;
+    }
     sNumber = "";
 
     FOR (i = 1 TO LEN(data))
@@ -438,46 +519,96 @@ FUNCTION ParseResponse(STRING sResponse)
     INTEGER nClampedValue;
     IF (FIND("auto_focus:", sResponse) > 0)
     {
-        Is_Auto_Focus_On_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            Is_Auto_Focus_On_fb = 1;
+        }
+        ELSE
+        {
+            Is_Auto_Focus_On_fb = 0;
+        }
         Debug_fb$ = "FB: AF Parsed " + sResponse;
+        ClearPendingQueries();
     }
     ELSE IF (FIND("auto_white_balance", sResponse) > 0)
     {
-        Is_WB_Mode_Auto_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            Is_WB_Mode_Auto_fb = 1;
+        }
+        ELSE
+        {
+            Is_WB_Mode_Auto_fb = 0;
+        }
         Debug_fb$ = "FB: WB Parsed " + sResponse;
+        ClearPendingQueries();
     }
     ELSE IF (FIND("auto_iris", sResponse) > 0)
     {
-        Is_AE_Mode_Auto_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            Is_AE_Mode_Auto_fb = 1;
+        }
+        ELSE
+        {
+            Is_AE_Mode_Auto_fb = 0;
+        }
         Debug_fb$ = "FB: AE Parsed " + sResponse;
+        ClearPendingQueries();
     }
     ELSE IF (FIND("standby:", sResponse) > 0)
     {
-        Is_On_fb = (FIND("off", sResponse) > 0);
+        IF (FIND("off", sResponse) > 0)
+        {
+            Is_On_fb = 0;
+        }
+        ELSE
+        {
+            Is_On_fb = 1;
+        }
         Is_Off_fb = !Is_On_fb;
         Debug_fb$ = "FB: Standby Parsed " + sResponse;
+        ClearPendingQueries();
     }
     ELSE IF (FIND("backlight_compensation", sResponse) > 0)
     {
-        Backlight_Is_On_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            Backlight_Is_On_fb = 1;
+        }
+        ELSE
+        {
+            Backlight_Is_On_fb = 0;
+        }
         Debug_fb$ = "FB: Backlight Parsed " + sResponse;
+        ClearPendingQueries();
     }
     ELSE IF (FIND("wide_dynamic_range", sResponse) > 0)
     {
-        WDR_Is_On_fb = (FIND("on", sResponse) > 0);
+        IF (FIND("on", sResponse) > 0)
+        {
+            WDR_Is_On_fb = 1;
+        }
+        ELSE
+        {
+            WDR_Is_On_fb = 0;
+        }
         Debug_fb$ = "FB: WDR Parsed " + sResponse;
+        ClearPendingQueries();
     }
     ELSE IF (FIND("System Version", sResponse) > 0)
     {
         nPos = FIND(":", sResponse);
         Model_Name_fb$ = TRIM_RESPONSE(RIGHT(sResponse, LEN(sResponse) - nPos));
         Debug_fb$ = "FB: Model Parsed";
+        ClearPendingQueries();
     }
     ELSE IF (FIND("IP Address", sResponse) > 0)
     {
         nPos = FIND(":", sResponse);
         IP_Address_fb$ = TRIM_RESPONSE(RIGHT(sResponse, LEN(sResponse) - nPos));
         Debug_fb$ = "FB: IP Parsed";
+        ClearPendingQueries();
     }
     ELSE IF (g_nLastQuerySent = QUERY_PAN_POS || g_nLastQuerySent = QUERY_TILT_POS || g_nLastQuerySent = QUERY_ZOOM_POS)
     {
@@ -502,14 +633,15 @@ FUNCTION ParseResponse(STRING sResponse)
         ELSE IF (g_nLastQuerySent = QUERY_TILT_POS) { Tilt_Position_fb = nClampedValue; Debug_fb$ = "FB: Tilt (L) = " + LTOA(lReceivedValue); }
         ELSE IF (g_nLastQuerySent = QUERY_ZOOM_POS) { Zoom_Position_fb = nClampedValue; Debug_fb$ = "FB: Zoom (L) = " + LTOA(lReceivedValue); }
         g_nLastQuerySent = QUERY_NONE;
+        ClearPendingQueries();
     }
     ELSE
     {
-        IF (FIND("iris ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "iris"); Iris_Level_fb = ATOI(sValue); Debug_fb$ = "FB: Iris " + sValue; }
-        ELSE IF (FIND("gain ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "gain"); Gain_Level_fb = ATOI(sValue); Debug_fb$ = "FB: Gain " + sValue; }
-        ELSE IF (FIND("red_gain ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "red_gain"); Red_Gain_fb = ATOI(sValue); Debug_fb$ = "FB: Red Gain " + sValue; }
-        ELSE IF (FIND("blue_gain ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "blue_gain"); Blue_Gain_fb = ATOI(sValue); Debug_fb$ = "FB: Blue Gain " + sValue; }
-        ELSE IF (FIND("detail ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "detail"); Aperture_Level_fb = ATOI(sValue); Debug_fb$ = "FB: Detail " + sValue; }
+        IF (FIND("iris ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "iris"); Iris_Level_fb = ATOI(sValue); Debug_fb$ = "FB: Iris " + sValue; ClearPendingQueries(); }
+        ELSE IF (FIND("gain ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "gain"); Gain_Level_fb = ATOI(sValue); Debug_fb$ = "FB: Gain " + sValue; ClearPendingQueries(); }
+        ELSE IF (FIND("red_gain ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "red_gain"); Red_Gain_fb = ATOI(sValue); Debug_fb$ = "FB: Red Gain " + sValue; ClearPendingQueries(); }
+        ELSE IF (FIND("blue_gain ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "blue_gain"); Blue_Gain_fb = ATOI(sValue); Debug_fb$ = "FB: Blue Gain " + sValue; ClearPendingQueries(); }
+        ELSE IF (FIND("detail ", sResponse) > 0) { sValue = GET_VALUE_FROM_KEY_VALUE_PAIR(sResponse, "detail"); Aperture_Level_fb = ATOI(sValue); Debug_fb$ = "FB: Detail " + sValue; ClearPendingQueries(); }
     }
 }
 
@@ -642,28 +774,28 @@ THREADSAFE CHANGE From_Camera_rx$
     }
 }
 
-PUSH Power_On_trig
+THREADSAFE PUSH Power_On_trig
 {
     SendCommand("camera standby off");
 }
-PUSH Power_Off_trig
+THREADSAFE PUSH Power_Off_trig
 {
     SendCommand("camera standby on");
 }
-PUSH Video_Mute_On_trig
+THREADSAFE PUSH Video_Mute_On_trig
 {
     SendCommand("camera mute on");
 }
-PUSH Video_Mute_Off_trig
+THREADSAFE PUSH Video_Mute_Off_trig
 {
     SendCommand("camera mute off");
 }
-PUSH Video_Mute_Toggle_trig
+THREADSAFE PUSH Video_Mute_Toggle_trig
 {
     SendCommand("camera mute toggle");
 }
 
-PUSH Pan_Left_trig
+THREADSAFE PUSH Pan_Left_trig
 {
     STRING sCmd[50];
     INTEGER nPanSpeed;
@@ -677,7 +809,7 @@ RELEASE Pan_Left_trig
     SendCommand("camera pan stop");
 }
 
-PUSH Pan_Right_trig
+THREADSAFE PUSH Pan_Right_trig
 {
     STRING sCmd[50];
     INTEGER nPanSpeed;
@@ -691,7 +823,7 @@ RELEASE Pan_Right_trig
     SendCommand("camera pan stop");
 }
 
-PUSH Tilt_Up_trig
+THREADSAFE PUSH Tilt_Up_trig
 {
     STRING sCmd[50];
     INTEGER nTiltSpeed;
@@ -705,7 +837,7 @@ RELEASE Tilt_Up_trig
     SendCommand("camera tilt stop");
 }
 
-PUSH Tilt_Down_trig
+THREADSAFE PUSH Tilt_Down_trig
 {
     STRING sCmd[50];
     INTEGER nTiltSpeed;
@@ -719,17 +851,17 @@ RELEASE Tilt_Down_trig
     SendCommand("camera tilt stop");
 }
 
-PUSH Pan_Tilt_Stop_trig
+THREADSAFE PUSH Pan_Tilt_Stop_trig
 {
     SendCommand("camera pan stop");
     SendCommand("camera tilt stop");
 }
-PUSH Go_Home_trig
+THREADSAFE PUSH Go_Home_trig
 {
     SendCommand("camera home");
 }
 
-PUSH Zoom_In_trig
+THREADSAFE PUSH Zoom_In_trig
 {
     STRING sCmd[50];
     INTEGER nZoomSpeed;
@@ -743,7 +875,7 @@ RELEASE Zoom_In_trig
     SendCommand("camera zoom stop");
 }
 
-PUSH Zoom_Out_trig
+THREADSAFE PUSH Zoom_Out_trig
 {
     STRING sCmd[50];
     INTEGER nZoomSpeed;
@@ -756,35 +888,35 @@ RELEASE Zoom_Out_trig
 {
     SendCommand("camera zoom stop");
 }
-PUSH Zoom_Stop_trig
+THREADSAFE PUSH Zoom_Stop_trig
 {
     SendCommand("camera zoom stop");
 }
 
-PUSH Set_Zoom_Position_trig
+THREADSAFE PUSH Set_Zoom_Position_trig
 {
     STRING sCmd[50];
     MAKESTRING(sCmd, "camera zoom set %d", Set_Zoom_Position_ain);
     CALL SendCommand(sCmd);
 }
 
-PUSH Auto_Focus_Toggle_trig
+THREADSAFE PUSH Auto_Focus_Toggle_trig
 {
     SendCommand("camera focus mode toggle");
 }
-PUSH Auto_Focus_On_trig
+THREADSAFE PUSH Auto_Focus_On_trig
 {
     SendCommand("camera focus mode auto");
 }
-PUSH Auto_Focus_Off_trig
+THREADSAFE PUSH Auto_Focus_Off_trig
 {
     SendCommand("camera focus mode manual");
 }
-PUSH Trigger_One_Push_Focus_trig
+THREADSAFE PUSH Trigger_One_Push_Focus_trig
 {
     SendCommand("camera focus one-push");
 }
-PUSH Focus_Far_trig
+THREADSAFE PUSH Focus_Far_trig
 {
     SendCommand("camera focus far");
 }
@@ -792,7 +924,7 @@ RELEASE Focus_Far_trig
 {
     SendCommand("camera focus stop");
 }
-PUSH Focus_Near_trig
+THREADSAFE PUSH Focus_Near_trig
 {
     SendCommand("camera focus near");
 }
@@ -800,7 +932,7 @@ RELEASE Focus_Near_trig
 {
     SendCommand("camera focus stop");
 }
-PUSH Focus_Stop_trig
+THREADSAFE PUSH Focus_Stop_trig
 {
     SendCommand("camera focus stop");
 }
