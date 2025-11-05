@@ -13,7 +13,7 @@ v1.0 - Initial release
 //================================================================================
 // COMPILER DIRECTIVES
 //================================================================================
-#SYMBOL_NAME "Vaddio RoboSHOT Unified Telnet v1.0"
+#SYMBOL_NAME "Vaddio RoboSHOT Unified Telnet v1.1"
 #HINT "Unified Telnet control for most Vaddio RoboSHOT cameras."
 #PRINT_TO_TRACE
 #ENABLE_STACK_CHECKING
@@ -27,6 +27,8 @@ v1.0 - Initial release
 #DEFINE_CONSTANT MAX_COMMAND_SIZE       50
 #DEFINE_CONSTANT RESPONSE_TIMEOUT_HS    300     // 3 seconds response timeout
 #DEFINE_CONSTANT COMMAND_DELAY_MS       50      // 50ms delay after a command before a query
+#DEFINE_CONSTANT COMMAND_QUEUE_DELAY_MS 50      // 50ms delay between queued commands
+#DEFINE_CONSTANT MAX_QUEUE_SIZE         50      // Maximum number of commands in the queue
 
 // Telnet Command Terminator
 #DEFINE_CONSTANT TELNET_TERMINATOR      "\x0D\x0A"
@@ -62,6 +64,8 @@ v1.0 - Initial release
 #DEFINE_CONSTANT QUERY_WDR                      14
 #DEFINE_CONSTANT QUERY_VERSION                  15
 #DEFINE_CONSTANT QUERY_NETWORK_SETTINGS         16
+#DEFINE_CONSTANT QUERY_VIDEO_MUTE               17
+#DEFINE_CONSTANT QUERY_IP_STREAMING             18
 
 //================================================================================
 // INPUTS AND OUTPUTS
@@ -168,6 +172,12 @@ DIGITAL_INPUT  WB_Mode_Indoor_trig;           DIGITAL_OUTPUT Is_WB_Mode_Indoor_f
 DIGITAL_INPUT  WB_Mode_Outdoor_trig;          DIGITAL_OUTPUT Is_WB_Mode_Outdoor_fb;
 DIGITAL_INPUT  WB_Mode_One_Push_trig;         DIGITAL_OUTPUT Is_WB_Mode_One_Push_fb;
 DIGITAL_INPUT  WB_Mode_Manual_trig;           DIGITAL_OUTPUT Is_WB_Mode_Manual_fb;
+DIGITAL_INPUT  Recalibrate_trig;              DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  IP_Streaming_On_trig;          DIGITAL_OUTPUT IP_Streaming_Is_On_fb;
+DIGITAL_INPUT  IP_Streaming_Off_trig;         DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  IP_Streaming_Toggle_trig;      DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  System_Reboot_trig;            DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  System_Factory_Reset_trig;     DIGITAL_OUTPUT _SKIP_;
 DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
 DIGITAL_INPUT  Query_All_Status_trig;         DIGITAL_OUTPUT _SKIP_;
 DIGITAL_INPUT  Is_Connected_fb;               DIGITAL_OUTPUT Is_Logged_In_fb;
@@ -208,22 +218,61 @@ INTEGER g_bStoreModeActive, g_nCurrentPreset, g_nRecalledPreset;
 INTEGER g_bIsTallyOn, g_nPresetStoreAction, g_nTempNewValue;
 STRING g_sRxBuffer[4096]; // New persistent buffer for incoming data
 INTEGER g_nLastQuerySent;
+STRING g_sCommandQueue[MAX_QUEUE_SIZE][MAX_COMMAND_SIZE];
+INTEGER g_nQueueHead, g_nQueueTail;
+INTEGER g_bIsProcessingQueue;
 
 
 //================================================================================
 // HELPER FUNCTIONS
 //================================================================================
 
-// This function sends a command to the camera, appending the Telnet terminator.
-FUNCTION SendCommand(STRING sCommand)
+// Sends a command directly to the camera, bypassing the queue.
+FUNCTION SendCommandImmediate(STRING sCommand)
 {
     IF (g_bLoggedIn = 1)
     {
         To_Camera_tx$ = sCommand + TELNET_TERMINATOR;
-        Print("Telnet TX: %s\n", sCommand);
-        Debug_fb$ = "TX: " + sCommand;
     }
 }
+
+// Processes the next command from the queue.
+FUNCTION ProcessQueue()
+{
+    STRING sCmd[MAX_COMMAND_SIZE];
+
+    // Check if there are commands in the queue and we are not already processing one.
+    IF (g_nQueueHead <> g_nQueueTail && g_bIsProcessingQueue = 0)
+    {
+        g_bIsProcessingQueue = 1;
+
+        // Get the next command from the queue
+        sCmd = g_sCommandQueue[g_nQueueTail];
+        g_nQueueTail = (g_nQueueTail + 1) MOD MAX_QUEUE_SIZE;
+
+        // Send the command
+        SendCommandImmediate(sCmd);
+
+        // Wait for a short delay, then allow the next command to be processed.
+        WAIT(COMMAND_QUEUE_DELAY_MS)
+        {
+            g_bIsProcessingQueue = 0;
+            CALL ProcessQueue(); // Check for more commands
+        }
+    }
+}
+
+// Adds a command to the queue.
+FUNCTION SendCommand(STRING sCommand)
+{
+    // Add the command to the queue buffer
+    g_sCommandQueue[g_nQueueHead] = sCommand;
+    g_nQueueHead = (g_nQueueHead + 1) MOD MAX_QUEUE_SIZE;
+
+    // Start processing the queue if it's not already running
+    CALL ProcessQueue();
+}
+
 
 // Removes non-printable characters from a string.
 STRING_FUNCTION TRIM_RESPONSE(STRING raw_response)
@@ -347,6 +396,8 @@ FUNCTION QueryAllStatus()
 		g_nLastQuerySent = QUERY_WB_MODE;          SendCommand("camera ccu get auto_white_balance"); DELAY(COMMAND_DELAY_MS);
         g_nLastQuerySent = QUERY_WDR;              SendCommand("camera ccu get wide_dynamic_range"); DELAY(COMMAND_DELAY_MS);
         g_nLastQuerySent = QUERY_VERSION;          SendCommand("version");                      DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_VIDEO_MUTE;       SendCommand("video mute get");               DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_IP_STREAMING;     SendCommand("streaming ip enable get");      DELAY(COMMAND_DELAY_MS);
         g_nLastQuerySent = QUERY_NETWORK_SETTINGS; SendCommand("network settings get");
     }
 }
@@ -478,6 +529,16 @@ FUNCTION ParseResponse(STRING sResponse)
         nPos = FIND(":", sResponse);
         IP_Address_fb$ = TRIM_RESPONSE(RIGHT(sResponse, LEN(sResponse) - nPos));
         Debug_fb$ = "FB: IP Parsed";
+    }
+    ELSE IF (FIND("mute:", sResponse) > 0)
+    {
+        Video_Is_Muted_fb = (FIND("on", sResponse) > 0);
+        Debug_fb$ = "FB: Mute Parsed " + sResponse;
+    }
+    ELSE IF (FIND("enabled:", sResponse) > 0)
+    {
+        IP_Streaming_Is_On_fb = (FIND("true", sResponse) > 0);
+        Debug_fb$ = "FB: IP Streaming Parsed " + sResponse;
     }
     ELSE IF (g_nLastQuerySent = QUERY_PAN_POS || g_nLastQuerySent = QUERY_TILT_POS || g_nLastQuerySent = QUERY_ZOOM_POS)
     {
@@ -652,15 +713,15 @@ PUSH Power_Off_trig
 }
 PUSH Video_Mute_On_trig
 {
-    SendCommand("camera mute on");
+    SendCommand("video mute on");
 }
 PUSH Video_Mute_Off_trig
 {
-    SendCommand("camera mute off");
+    SendCommand("video mute off");
 }
 PUSH Video_Mute_Toggle_trig
 {
-    SendCommand("camera mute toggle");
+    SendCommand("video mute toggle");
 }
 
 PUSH Pan_Left_trig
@@ -900,6 +961,36 @@ THREADSAFE PUSH Query_All_Status_trig
     CALL QueryAllStatus();
 }
 
+PUSH Recalibrate_trig
+{
+    SendCommand("camera recalibrate");
+}
+
+PUSH IP_Streaming_On_trig
+{
+    SendCommand("streaming ip enable on");
+}
+
+PUSH IP_Streaming_Off_trig
+{
+    SendCommand("streaming ip enable off");
+}
+
+PUSH IP_Streaming_Toggle_trig
+{
+    SendCommand("streaming ip enable toggle");
+}
+
+PUSH System_Reboot_trig
+{
+    SendCommand("system reboot");
+}
+
+PUSH System_Factory_Reset_trig
+{
+    SendCommand("system factory-reset on");
+}
+
 
 //================================================================================
 // MAIN FUNCTION
@@ -913,6 +1004,7 @@ FUNCTION MAIN()
     Is_Tally_On_fb = 0; Store_Preset_Active_fb = 0;
     g_nCurrentPreset = -1;
 	g_nLastQuerySent = QUERY_NONE;
+    g_nQueueHead = 0; g_nQueueTail = 0; g_bIsProcessingQueue = 0;
     Print("--- MODULE INITIALIZED ---\n");
     Debug_fb$ = "Module Initialized";
 }

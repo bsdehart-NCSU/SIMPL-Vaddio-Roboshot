@@ -30,6 +30,9 @@ Comments: This module provides unified Telnet control for Vaddio RoboSHOT
 #DEFINE_CONSTANT RESPONSE_TIMEOUT_HS    300     // 3 seconds response timeout
 #DEFINE_CONSTANT COMMAND_DELAY_MS       50      // 50ms delay after a command before a query
 #DEFINE_CONSTANT JOYSTICK_DEADBAND      512     // Deadband for joystick analog center
+#DEFINE_CONSTANT COMMAND_QUEUE_DELAY_MS 50      // 50ms delay between queued commands
+#DEFINE_CONSTANT MAX_QUEUE_SIZE         50      // Maximum number of commands in the queue
+
 
 // Telnet Command Terminator
 #DEFINE_CONSTANT TELNET_TERMINATOR      "\x0D\x0A"
@@ -73,6 +76,9 @@ Comments: This module provides unified Telnet control for Vaddio RoboSHOT
 #DEFINE_CONSTANT QUERY_LED_STATUS               17
 #DEFINE_CONSTANT QUERY_CHROMA                   18
 #DEFINE_CONSTANT QUERY_GAMMA                    19
+#DEFINE_CONSTANT QUERY_VIDEO_MUTE               20
+#DEFINE_CONSTANT QUERY_IP_STREAMING             21
+
 
 // CAMIDJ Mode Constants
 #DEFINE_CONSTANT MODE_FOCUS             0
@@ -106,7 +112,9 @@ Comments: This module provides unified Telnet control for Vaddio RoboSHOT
 DIGITAL_INPUT  Power_On_trig;                 DIGITAL_OUTPUT Is_On_fb; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  Power_Off_trig;                DIGITAL_OUTPUT Is_Off_fb; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  Is_Connected_fb;               DIGITAL_OUTPUT Is_Logged_In_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  Video_Mute_On_trig;            DIGITAL_OUTPUT Video_Is_Muted_fb; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  Video_Mute_Off_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  Video_Mute_Toggle_trig;        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  Pan_Left_trig;                 DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  Pan_Right_trig;                DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  Tilt_Up_trig;                  DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
@@ -198,6 +206,16 @@ DIGITAL_INPUT  Recall_CCU_Scene_Custom_1_trig;  DIGITAL_OUTPUT Is_CCU_Scene_Cust
 DIGITAL_INPUT  Recall_CCU_Scene_Custom_2_trig;  DIGITAL_OUTPUT Is_CCU_Scene_Custom_2_fb; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  Recall_CCU_Scene_Custom_3_trig;  DIGITAL_OUTPUT Is_CCU_Scene_Custom_3_fb; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  Trigger_One_Push_WB_Calibrate_trig; DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  Store_CCU_Scene_Custom_1_trig;   DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  Store_CCU_Scene_Custom_2_trig;   DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  Store_CCU_Scene_Custom_3_trig;   DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  Recalibrate_trig;              DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  IP_Streaming_On_trig;          DIGITAL_OUTPUT IP_Streaming_Is_On_fb; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  IP_Streaming_Off_trig;         DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  IP_Streaming_Toggle_trig;      DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  System_Reboot_trig;            DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  System_Factory_Reset_trig;     DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  Set_PTZ_Position_trig;         DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  Query_All_Status_trig;         DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
 DIGITAL_INPUT  Query_PTZ_Position_trig;       DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
@@ -302,6 +320,11 @@ INTEGER g_nLastPanDir, g_nLastTiltDir, g_nLastZoomDir;
 SIGNED_LONG_INTEGER g_lMaxSignedLongInt;
 INTEGER g_bIrisCommandIsActive;
 
+// Command Queue
+STRING g_sCommandQueue[MAX_QUEUE_SIZE][MAX_COMMAND_SIZE];
+INTEGER g_nQueueHead, g_nQueueTail;
+INTEGER g_bIsProcessingQueue;
+
 //================================================================================
 // HELPER FUNCTIONS
 //================================================================================
@@ -316,15 +339,53 @@ FUNCTION ClearAllPresetFeedback()
     Preset_12_Active_fb = 0; Preset_13_Active_fb = 0; Preset_14_Active_fb = 0; Preset_15_Active_fb = 0;
 }
 
-// This function sends a command to the camera, appending a carriage return.
-FUNCTION SendCommand(STRING sCommand)
+// Sends a command directly to the camera, bypassing the queue.
+// Used for time-sensitive commands like joystick PTZ.
+FUNCTION SendCommandImmediate(STRING sCommand)
 {
     IF (g_bLoggedIn = 1)
     {
         To_Camera_tx$ = sCommand + TELNET_TERMINATOR;
-        Print("Telnet TX: %s\n", sCommand);
     }
 }
+
+// Processes the next command from the queue.
+FUNCTION ProcessQueue()
+{
+    STRING sCmd[MAX_COMMAND_SIZE];
+
+    // Check if there are commands in the queue and we are not already processing one.
+    IF (g_nQueueHead <> g_nQueueTail && g_bIsProcessingQueue = 0)
+    {
+        g_bIsProcessingQueue = 1;
+
+        // Get the next command from the queue
+        sCmd = g_sCommandQueue[g_nQueueTail];
+        g_nQueueTail = (g_nQueueTail + 1) MOD MAX_QUEUE_SIZE;
+
+        // Send the command
+        SendCommandImmediate(sCmd);
+
+        // Wait for a short delay, then allow the next command to be processed.
+        WAIT(COMMAND_QUEUE_DELAY_MS)
+        {
+            g_bIsProcessingQueue = 0;
+            CALL ProcessQueue(); // Check for more commands
+        }
+    }
+}
+
+// Adds a command to the queue.
+FUNCTION SendCommand(STRING sCommand)
+{
+    // Add the command to the queue buffer
+    g_sCommandQueue[g_nQueueHead] = sCommand;
+    g_nQueueHead = (g_nQueueHead + 1) MOD MAX_QUEUE_SIZE;
+
+    // Start processing the queue if it's not already running
+    CALL ProcessQueue();
+}
+
 
 // Sends a command then immediately issues a query to get updated status.
 FUNCTION SendCommandAndQuery(STRING sCommand, INTEGER nQueryType, STRING sQuery)
@@ -698,130 +759,76 @@ FUNCTION StartModeTimeoutChecker()
     }
 }
 
-// Consolidated function for handling all joystick movement
-FUNCTION ProcessJoystickMovement()
+FUNCTION SendJoystickCommand()
 {
-    STRING sCmd[MAX_COMMAND_SIZE];
-    INTEGER nPan, nTilt, nZoom;
-    INTEGER nPanDir, nTiltDir, nZoomDir;
-    INTEGER nMaxPanSpeed, nMaxTiltSpeed, nMaxZoomSpeed;
-    INTEGER nCalcPanSpeed, nCalcTiltSpeed, nCalcZoomSpeed;
-    INTEGER bIsPanCentered, bIsTiltCentered, bIsZoomCentered;
+    STRING sCmd[20];
+    INTEGER pDir, tDir, zDir, pSpeed, tSpeed, zSpeed, maxPS, maxTS, maxZS;
 
-	CALL ClearAllPresetFeedback();
-    Debug_fb$ = "CAMIDJ: Joystick Movement Loop START";
+    IF(g_nCAMIDJ_SpeedMode=SPEED_FAST){maxPS=g_nPanSpeed_Fast; maxTS=g_nTiltSpeed_Fast; maxZS=g_nZoomSpeed_Fast;}
+    ELSE{maxPS=g_nPanSpeed_Slow; maxTS=g_nTiltSpeed_Slow; maxZS=g_nZoomSpeed_Slow;}
 
-    WHILE (1)
+    IF(g_nPanPosition>32768+JOYSTICK_DEADBAND){pDir=2;}ELSE IF(g_nPanPosition<32768-JOYSTICK_DEADBAND){pDir=1;}ELSE{pDir=3;}
+    IF(g_nTiltPosition<32768-JOYSTICK_DEADBAND){tDir=1;}ELSE IF(g_nTiltPosition>32768+JOYSTICK_DEADBAND){tDir=2;}ELSE{tDir=3;}
+
+    pSpeed=MulDiv(Abs(g_nPanPosition-32768),maxPS,32767); tSpeed=MulDiv(Abs(g_nTiltPosition-32768),maxTS,32767);
+    IF(pDir=3){pSpeed=0;} IF(tDir=3){tSpeed=0;}
+
+    IF(pSpeed!=g_nLastPanSpeed||tSpeed!=g_nLastTiltSpeed||pDir!=g_nLastPanDir||tDir!=g_nLastTiltDir)
     {
-        // Read current joystick positions from global variables
-        nPan = g_nPanPosition;
-        nTilt = g_nTiltPosition;
-        nZoom = g_nZoomPosition;
-
-        // Check if all three axes are centered
-        IF (Abs(nPan - 32768) <= JOYSTICK_DEADBAND) { bIsPanCentered = 1; } ELSE { bIsPanCentered = 0; }
-        IF (Abs(nTilt - 32768) <= JOYSTICK_DEADBAND) { bIsTiltCentered = 1; } ELSE { bIsTiltCentered = 0; }
-        IF (Abs(nZoom - 32768) <= JOYSTICK_DEADBAND) { bIsZoomCentered = 1; } ELSE { bIsZoomCentered = 0; }
-        
-        IF (bIsPanCentered = 1 && bIsTiltCentered = 1 && bIsZoomCentered = 1)
-        {
-            BREAK; // Exit loop if joystick is fully centered
-        }
-
-        CALL UpdateActivityTimestamp(); // Keep mode active during movement
-
-        // --- Get Max Speeds for current mode ---
-        IF (g_nCAMIDJ_SpeedMode = SPEED_FAST) {
-            nMaxPanSpeed = g_nPanSpeed_Fast;
-            nMaxTiltSpeed = g_nTiltSpeed_Fast;
-            nMaxZoomSpeed = g_nZoomSpeed_Fast;
-        } ELSE {
-            nMaxPanSpeed = g_nPanSpeed_Slow;
-            nMaxTiltSpeed = g_nTiltSpeed_Slow;
-            nMaxZoomSpeed = g_nZoomSpeed_Slow;
-        }
-
-        // --- Calculate Current Pan/Tilt State ---
-        IF (nPan > (32768 + JOYSTICK_DEADBAND)) { nPanDir = DIR_LEFT; }
-        ELSE IF (nPan < (32768 - JOYSTICK_DEADBAND)) { nPanDir = DIR_RIGHT; }
-        ELSE { nPanDir = DIR_STOP; }
-
-        IF (nTilt < (32768 - JOYSTICK_DEADBAND)) { nTiltDir = DIR_UP; } 
-        ELSE IF (nTilt > (32768 + JOYSTICK_DEADBAND)) { nTiltDir = DIR_DOWN; }
-        ELSE { nTiltDir = DIR_STOP; }
-        
-        nCalcPanSpeed = MulDiv(Abs(nPan - 32768), nMaxPanSpeed, 32767);
-        nCalcTiltSpeed = MulDiv(Abs(nTilt - 32768), nMaxTiltSpeed, 32767);
-
-        IF (nPanDir = DIR_STOP) { nCalcPanSpeed = 0; }
-        IF (nTiltDir = DIR_STOP) { nCalcTiltSpeed = 0; }
-
-        // --- Send Pan/Tilt Commands ONLY IF State has Changed ---
-        // This is the core of the new logic. A command is only sent if the desired
-        // state is different from the previously sent state. This automatically
-        // handles sending a "stop" command when an axis is centered.
-        IF (nCalcPanSpeed <> g_nLastPanSpeed || nPanDir <> g_nLastPanDir)
-        {
-            IF (nPanDir = DIR_RIGHT) { MAKESTRING(sCmd, "camera pan right %d", nCalcPanSpeed); }
-            ELSE IF (nPanDir = DIR_LEFT) { MAKESTRING(sCmd, "camera pan left %d", nCalcPanSpeed); }
-            ELSE { sCmd = "camera pan stop"; }
-            CALL SendCommand(sCmd);
-            g_nLastPanSpeed = nCalcPanSpeed;
-            g_nLastPanDir = nPanDir;
-        }
-        
-        IF (nCalcTiltSpeed <> g_nLastTiltSpeed || nTiltDir <> g_nLastTiltDir)
-        {
-            IF (nTiltDir = DIR_UP) { MAKESTRING(sCmd, "camera tilt up %d", nCalcTiltSpeed); }
-            ELSE IF (nTiltDir = DIR_DOWN) { MAKESTRING(sCmd, "camera tilt down %d", nCalcTiltSpeed); }
-            ELSE { sCmd = "camera tilt stop"; }
-            CALL SendCommand(sCmd);
-            g_nLastTiltSpeed = nCalcTiltSpeed;
-            g_nLastTiltDir = nTiltDir;
-        }
-
-        // --- Calculate & Send Zoom Command ---
-        nCalcZoomSpeed = MulDiv(Abs(nZoom - 32768), nMaxZoomSpeed, 32767);
-        IF (nZoom > (32768 + JOYSTICK_DEADBAND)) { nZoomDir = DIR_OUT; }
-        ELSE IF (nZoom < (32768 - JOYSTICK_DEADBAND)) { nZoomDir = DIR_IN; }
-        ELSE { nZoomDir = DIR_STOP; nCalcZoomSpeed = 0; }
-
-		IF (nCalcZoomSpeed <> g_nLastZoomSpeed || nZoomDir <> g_nLastZoomDir)
-		{
-			IF (nZoomDir = DIR_IN) { MAKESTRING(sCmd, "camera zoom in %d", nCalcZoomSpeed); }
-			ELSE IF (nZoomDir = DIR_OUT) { MAKESTRING(sCmd, "camera zoom out %d", nCalcZoomSpeed); }
-			ELSE { sCmd = "camera zoom stop"; }
-			CALL SendCommand(sCmd);
-			g_nLastZoomSpeed = nCalcZoomSpeed;
-			g_nLastZoomDir = nZoomDir;
-		}
-        // This DELAY is the rate limiter. It creates a ~150ms "tick" for the loop,
-        // preventing a flood of commands to the camera.
-        DELAY(15);
+        MAKESTRING(sCmd,"camera pan-tilt pan-speed %d tilt-speed %d pan-direction %d tilt-direction %d",pSpeed, tSpeed, pDir, tDir);
+		CALL SendCommand(sCmd);
+        g_nLastPanSpeed=pSpeed; g_nLastTiltSpeed=tSpeed; g_nLastPanDir=pDir; g_nLastTiltDir=tDir;
     }
-    
-    // Send Final Stop Commands upon exiting the loop to ensure the camera is stationary.
-    SendCommand("camera pan stop");
-    SendCommand("camera tilt stop");
-    SendCommand("camera zoom stop");
-    Debug_fb$ = "CAMIDJ: Joystick Centered, Stop Commands Sent.";
-    
-    // Reset last known state to stopped
-    g_nLastPanSpeed = 0; g_nLastTiltSpeed = 0; g_nLastZoomSpeed = 0;
-    g_nLastPanDir = DIR_STOP; g_nLastTiltDir = DIR_STOP; g_nLastZoomDir = DIR_STOP;
+
+    zSpeed=MulDiv(Abs(g_nZoomPosition-32768),maxZS,32767);
+    IF(g_nZoomPosition>32768+JOYSTICK_DEADBAND){zDir=2;}ELSE IF(g_nZoomPosition<32768-JOYSTICK_DEADBAND){zDir=1;}ELSE{zDir=0;zSpeed=0;}
+
+    IF(zSpeed!=g_nLastZoomSpeed||zDir!=g_nLastZoomDir)
+    {
+        IF(zDir=1){MAKESTRING(sCmd,"camera zoom in %d",zSpeed);}
+        ELSE IF(zDir=2){MAKESTRING(sCmd,"camera zoom out %d",zSpeed);}
+        ELSE{sCmd="camera zoom stop";}
+        CALL SendCommand(sCmd);
+		g_nLastZoomSpeed=zSpeed; g_nLastZoomDir=zDir;
+    }
 }
 
-FUNCTION CheckJoystickMovement()
+FUNCTION PollJoystick()
 {
-    // If a movement loop is not already running, start one.
-    // This debouncing flag prevents multiple loops from running simultaneously.
-    IF (g_bJoystickIsActive = 0)
+    WAIT(COMMAND_QUEUE_DELAY_MS, Joystick_Poll_Wait)
     {
-        g_bJoystickIsActive = 1;
-        CALL ProcessJoystickMovement();
-        g_bJoystickIsActive = 0; // Clear flag when movement is complete
+        CALL UpdateActivityTimestamp();
+        CALL SendJoystickCommand();
+        IF (g_bJoystickIsActive = 1)
+        {
+            CALL PollJoystick();
+        }
     }
-} 
+}
+
+FUNCTION EvaluateJoystickState()
+{
+    INTEGER bIsCurrentlyMoving;
+    bIsCurrentlyMoving = (Abs(g_nPanPosition-32768)>JOYSTICK_DEADBAND || Abs(g_nTiltPosition-32768)>JOYSTICK_DEADBAND || Abs(g_nZoomPosition-32768)>JOYSTICK_DEADBAND);
+
+    IF (bIsCurrentlyMoving = 1 && g_bJoystickIsActive = 0)
+    {
+        Debug_fb$ = "CAMIDJ: Joystick Movement Started.";
+        CALL ClearAllPresetFeedback();
+        g_bJoystickIsActive = 1;
+        CALL PollJoystick();
+    }
+    ELSE IF (bIsCurrentlyMoving = 0 && g_bJoystickIsActive = 1)
+    {
+        Debug_fb$ = "CAMIDJ: Joystick Centered.";
+        g_bJoystickIsActive = 0;
+        CancelWait(Joystick_Poll_Wait);
+        CALL SendCommandImmediate("camera pan-tilt stop");
+        CALL SendCommandImmediate("camera zoom stop");
+        g_nLastPanSpeed=0; g_nLastTiltSpeed=0; g_nLastZoomSpeed=0;
+        g_nLastPanDir=3; g_nLastTiltDir=3; g_nLastZoomDir=0;
+    }
+}
 
 // --- Feedback Processing Functions ---
 
@@ -884,6 +891,8 @@ FUNCTION QueryAllStatus()
         g_nLastQuerySent = QUERY_WDR;              SendCommand("camera ccu get wide_dynamic_range"); DELAY(COMMAND_DELAY_MS);
         g_nLastQuerySent = QUERY_LED_STATUS;       SendCommand("camera led get");                 DELAY(COMMAND_DELAY_MS);
         g_nLastQuerySent = QUERY_VERSION;          SendCommand("version");                      DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_VIDEO_MUTE;       SendCommand("video mute get");               DELAY(COMMAND_DELAY_MS);
+        g_nLastQuerySent = QUERY_IP_STREAMING;     SendCommand("streaming ip enable get");      DELAY(COMMAND_DELAY_MS);
         g_nLastQuerySent = QUERY_NETWORK_SETTINGS; SendCommand("network settings get");
         Print("QueryAllStatus: Full status poll complete.\n");
     }
@@ -1063,6 +1072,16 @@ FUNCTION ParseResponse(STRING sResponse)
     {
         Is_LED_On_fb = (FIND("on", sResponse) > 0);
         Debug_fb$ = "FB: LED Parsed " + sResponse;
+    }
+    ELSE IF (FIND("mute:", sResponse) > 0)
+    {
+        Video_Is_Muted_fb = (FIND("on", sResponse) > 0);
+        Debug_fb$ = "FB: Video Mute Parsed " + sResponse;
+    }
+    ELSE IF (FIND("enabled:", sResponse) > 0)
+    {
+        IP_Streaming_Is_On_fb = (FIND("true", sResponse) > 0);
+        Debug_fb$ = "FB: IP Streaming Parsed " + sResponse;
     }
     // Handle keyword-less PTZ values
     ELSE IF (g_nLastQuerySent = QUERY_PAN_POS || g_nLastQuerySent = QUERY_TILT_POS || g_nLastQuerySent = QUERY_ZOOM_POS)
@@ -1319,6 +1338,11 @@ THREADSAFE CHANGE From_Camera_rx$
 
 PUSH Power_On_trig { SendCommand("camera standby off"); }
 PUSH Power_Off_trig { SendCommand("camera standby on"); }
+
+PUSH Video_Mute_On_trig { SendCommand("video mute on"); }
+PUSH Video_Mute_Off_trig { SendCommand("video mute off"); }
+PUSH Video_Mute_Toggle_trig { SendCommand("video mute toggle"); }
+
 
 PUSH Go_Home_trig { SendCommand("camera home"); }
 
@@ -2185,6 +2209,92 @@ CHANGE Set_Zoom_Position_ain
     Debug_fb$ = "AIN Set: " + sCmd;
 }
 
+PUSH Store_CCU_Scene_Custom_1_trig
+{
+    SendCommand("camera ccu scene store custom 1");
+    Debug_fb$ = "Command: Store CCU Scene Custom 1";
+}
+
+PUSH Store_CCU_Scene_Custom_2_trig
+{
+    SendCommand("camera ccu scene store custom 2");
+    Debug_fb$ = "Command: Store CCU Scene Custom 2";
+}
+
+PUSH Store_CCU_Scene_Custom_3_trig
+{
+    SendCommand("camera ccu scene store custom 3");
+    Debug_fb$ = "Command: Store CCU Scene Custom 3";
+}
+
+PUSH Recalibrate_trig
+{
+    SendCommand("camera recalibrate");
+    Debug_fb$ = "Command: Recalibrate";
+}
+
+PUSH IP_Streaming_On_trig
+{
+    SendCommand("streaming ip enable on");
+    DELAY(COMMAND_DELAY_MS);
+    g_nLastQuerySent = QUERY_IP_STREAMING;
+    SendCommand("streaming ip enable get");
+}
+
+PUSH IP_Streaming_Off_trig
+{
+    SendCommand("streaming ip enable off");
+    DELAY(COMMAND_DELAY_MS);
+    g_nLastQuerySent = QUERY_IP_STREAMING;
+    SendCommand("streaming ip enable get");
+}
+
+PUSH IP_Streaming_Toggle_trig
+{
+    SendCommand("streaming ip enable toggle");
+    DELAY(COMMAND_DELAY_MS);
+    g_nLastQuerySent = QUERY_IP_STREAMING;
+    SendCommand("streaming ip enable get");
+}
+
+PUSH System_Reboot_trig
+{
+    SendCommand("system reboot");
+    Debug_fb$ = "Command: System Reboot";
+}
+
+PUSH System_Factory_Reset_trig
+{
+    SendCommand("system factory-reset on");
+    Debug_fb$ = "Command: System Factory Reset Scheduled";
+}
+
+PUSH Set_PTZ_Position_trig
+{
+    STRING sCmd[MAX_COMMAND_SIZE];
+    STRING sPan[20], sTilt[20], sZoom[20];
+    SIGNED_INTEGER nPanSigned, nTiltSigned;
+    INTEGER nZoomClamped;
+
+    // Convert signed analog inputs to float strings
+    nPanSigned = Set_Pan_Position_ain;
+    sPan = ConvertAinToFloatString(nPanSigned);
+
+    nTiltSigned = Set_Tilt_Position_ain;
+    sTilt = ConvertAinToFloatString(nTiltSigned);
+
+    // Convert unsigned zoom input to float string
+    nZoomClamped = Set_Zoom_Position_ain;
+    IF (nZoomClamped < 100) { nZoomClamped = 100; }
+    IF (nZoomClamped > 3000) { nZoomClamped = 3000; }
+    sZoom = ConvertAinToFloatString(nZoomClamped);
+
+    MAKESTRING(sCmd, "camera ptz-position pan %s tilt %s zoom %s", sPan, sTilt, sZoom);
+    SendCommand(sCmd);
+    Debug_fb$ = "Set PTZ Position: " + sCmd;
+}
+
+
 // C2N-CAMIDJ Handlers
 THREADSAFE PUSH C2N_CAMIDJ_Iris_Auto_Button_trig
 {
@@ -2399,7 +2509,7 @@ THREADSAFE CHANGE C2N_CAMIDJ_Pan_ain
     {
         // Only update the Pan global variable
         g_nPanPosition = C2N_CAMIDJ_Pan_ain;
-        CALL CheckJoystickMovement();
+        EvaluateJoystickState();
     }
 }
 
@@ -2409,7 +2519,7 @@ THREADSAFE CHANGE C2N_CAMIDJ_Tilt_ain
     {
         // Only update the Tilt global variable
         g_nTiltPosition = C2N_CAMIDJ_Tilt_ain;
-        CALL CheckJoystickMovement();
+        EvaluateJoystickState();
     }
 }
 
@@ -2419,7 +2529,7 @@ THREADSAFE CHANGE C2N_CAMIDJ_Zoom_ain
     {
         // Only update the Zoom global variable
         g_nZoomPosition = C2N_CAMIDJ_Zoom_ain;
-        CALL CheckJoystickMovement();
+        EvaluateJoystickState();
     }
 }
 
@@ -2438,7 +2548,8 @@ FUNCTION MAIN()
 	g_nLastQuerySent = QUERY_NONE;
     g_nCurrentCCUSceneType = -1; // -1 indicates no scene is active
     g_nCurrentCCUSceneIndex = -1;
-	
+	g_nQueueHead = 0; g_nQueueTail = 0; g_bIsProcessingQueue = 0;
+
     IF (g_bFirstRun = 0)
     {
         g_bFirstRun = 1;

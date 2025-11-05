@@ -8,13 +8,15 @@ Programmer: Brandon DeHart / Gemini 2.5 Pro
 Comments: This module provides unified RS-232 control for Vaddio RoboSHOT
           SDI, HDMI, HDBT, and NDI cameras. It does not support the
           RoboSHOT 30E-M (MS Teams) model.
+v1.2 - Added full command set from reference documentation.
+v1.1 - Added Video Mute, Shutter, and Aperture commands.
 v1.0 - Initial Release
 */
 
 //================================================================================
 // COMPILER DIRECTIVES
 //================================================================================
-#SYMBOL_NAME "Vaddio RoboSHOT Unified RS232 Control"
+#SYMBOL_NAME "Vaddio RoboSHOT Unified RS232 Control v1.2"
 #HINT "Unified RS-232 control for most Vaddio RoboSHOT cameras."
 #PRINT_TO_TRACE
 #ENABLE_STACK_CHECKING
@@ -48,129 +50,137 @@ v1.0 - Initial Release
 //================================================================================
 
 //-------------------- DIGITAL INPUTS / OUTPUTS --------------------
-DIGITAL_INPUT  Power_On_trig;                 DIGITAL_OUTPUT Is_On_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Power_Off_trig;                DIGITAL_OUTPUT Is_Off_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Video_Mute_On_trig;            DIGITAL_OUTPUT Video_Is_Muted_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Video_Mute_Off_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Video_Mute_Toggle_trig;        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Pan_Left_trig;                 DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Pan_Right_trig;                DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Tilt_Up_trig;                  DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Tilt_Down_trig;                DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Pan_Tilt_Stop_trig;            DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Go_Home_trig;                  DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Zoom_In_trig;                  DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Zoom_Out_trig;                 DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Zoom_Stop_trig;                DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Set_Zoom_Position_trig;        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Auto_Focus_On_trig;            DIGITAL_OUTPUT Is_Auto_Focus_On_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Auto_Focus_Off_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Auto_Focus_Toggle_trig;        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Trigger_One_Push_Focus_trig;   DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Focus_Far_trig;                DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Focus_Near_trig;               DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Focus_Stop_trig;               DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Store_Next_Preset_trig;        DIGITAL_OUTPUT Store_Preset_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_0_trig;          DIGITAL_OUTPUT Preset_0_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_1_trig;          DIGITAL_OUTPUT Preset_1_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_2_trig;          DIGITAL_OUTPUT Preset_2_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_3_trig;          DIGITAL_OUTPUT Preset_3_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_4_trig;          DIGITAL_OUTPUT Preset_4_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_5_trig;          DIGITAL_OUTPUT Preset_5_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_6_trig;          DIGITAL_OUTPUT Preset_6_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_7_trig;          DIGITAL_OUTPUT Preset_7_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_8_trig;          DIGITAL_OUTPUT Preset_8_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_9_trig;          DIGITAL_OUTPUT Preset_9_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_10_trig;         DIGITAL_OUTPUT Preset_10_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_11_trig;         DIGITAL_OUTPUT Preset_11_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_12_trig;         DIGITAL_OUTPUT Preset_12_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_13_trig;         DIGITAL_OUTPUT Preset_13_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_14_trig;         DIGITAL_OUTPUT Preset_14_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Recall_Preset_15_trig;         DIGITAL_OUTPUT Preset_15_Active_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_0_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_1_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_2_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_3_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_4_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_5_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_6_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_7_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_8_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_9_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_10_trig;          DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_11_trig;          DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_12_trig;          DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_13_trig;          DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_14_trig;          DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Clear_Preset_15_trig;          DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Preset_Mode_PTZF_Only_trig;    DIGITAL_OUTPUT Is_Preset_Mode_PTZF_Only_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Preset_Mode_PTZF_CCU_trig;     DIGITAL_OUTPUT Is_Preset_Mode_PTZF_CCU_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Preset_Mode_PTZF_TriSync_trig;  DIGITAL_OUTPUT Is_Preset_Mode_PTZF_TriSync_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Preset_Mode_PTZF_CCU_TriSync_trig; DIGITAL_OUTPUT Is_Preset_Mode_PTZF_CCU_TriSync_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  AE_Mode_Auto_trig;             DIGITAL_OUTPUT Is_AE_Mode_Auto_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  AE_Mode_Manual_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Backlight_On_trig;             DIGITAL_OUTPUT Backlight_Is_On_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Backlight_Off_trig;            DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  WDR_On_trig;                   DIGITAL_OUTPUT WDR_Is_On_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  WDR_Off_trig;                  DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  High_Sensitivity_On_trig;      DIGITAL_OUTPUT Is_High_Sensitivity_On_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  High_Sensitivity_Off_trig;     DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Noise_Reduction_Off_trig;      DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Noise_Reduction_1_trig;        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Noise_Reduction_2_trig;        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Noise_Reduction_3_trig;        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Noise_Reduction_4_trig;        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Noise_Reduction_5_trig;        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Iris_Up_trig;                  DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Iris_Down_trig;                DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Iris_Reset_trig;               DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Set_Iris_Level_trig;           DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Gain_Up_trig;                  DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Gain_Down_trig;                DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Gain_Reset_trig;               DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Aperture_Up_trig;              DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Aperture_Down_trig;            DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Shutter_Up_trig;               DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Shutter_Down_trig;             DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Tally_On_trig;                 DIGITAL_OUTPUT Is_Tally_On_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Tally_Off_trig;                DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Trigger_One_Push_WB_Calibrate_trig; DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  WB_Mode_Auto_trig;             DIGITAL_OUTPUT Is_WB_Mode_Auto_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  WB_Mode_Indoor_trig;           DIGITAL_OUTPUT Is_WB_Mode_Indoor_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  WB_Mode_Outdoor_trig;          DIGITAL_OUTPUT Is_WB_Mode_Outdoor_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  WB_Mode_One_Push_trig;         DIGITAL_OUTPUT Is_WB_Mode_One_Push_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  WB_Mode_Manual_trig;           DIGITAL_OUTPUT Is_WB_Mode_Manual_fb; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
-DIGITAL_INPUT  Query_All_Status_trig;         DIGITAL_OUTPUT _SKIP_; INTEGER_PARAMETER _SKIP_;
+DIGITAL_INPUT  Power_On_trig;                 DIGITAL_OUTPUT Is_On_fb;
+DIGITAL_INPUT  Power_Off_trig;                DIGITAL_OUTPUT Is_Off_fb;
+DIGITAL_INPUT  Video_Mute_On_trig;            DIGITAL_OUTPUT Video_Is_Muted_fb;
+DIGITAL_INPUT  Video_Mute_Off_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Video_Mute_Toggle_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  IP_Stream_Start_trig;          DIGITAL_OUTPUT Is_IP_Stream_On_fb;
+DIGITAL_INPUT  IP_Stream_Stop_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  System_Reboot_trig;            DIGITAL_OUTPUT Rebooting_fb;
+DIGITAL_INPUT  System_Factory_Reset_trig;     DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Pan_Left_trig;                 DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Pan_Right_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Tilt_Up_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Tilt_Down_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Pan_Tilt_Stop_trig;            DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Go_Home_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Zoom_In_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Zoom_Out_trig;                 DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Zoom_Stop_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Set_Zoom_Position_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Auto_Focus_On_trig;            DIGITAL_OUTPUT Is_Auto_Focus_On_fb;
+DIGITAL_INPUT  Auto_Focus_Off_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Auto_Focus_Toggle_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Trigger_One_Push_Focus_trig;   DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Focus_Far_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Focus_Near_trig;               DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Focus_Stop_trig;               DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Store_Next_Preset_trig;        DIGITAL_OUTPUT Store_Preset_Active_fb;
+DIGITAL_INPUT  Recall_Preset_0_trig;          DIGITAL_OUTPUT Preset_0_Active_fb;
+DIGITAL_INPUT  Recall_Preset_1_trig;          DIGITAL_OUTPUT Preset_1_Active_fb;
+DIGITAL_INPUT  Recall_Preset_2_trig;          DIGITAL_OUTPUT Preset_2_Active_fb;
+DIGITAL_INPUT  Recall_Preset_3_trig;          DIGITAL_OUTPUT Preset_3_Active_fb;
+DIGITAL_INPUT  Recall_Preset_4_trig;          DIGITAL_OUTPUT Preset_4_Active_fb;
+DIGITAL_INPUT  Recall_Preset_5_trig;          DIGITAL_OUTPUT Preset_5_Active_fb;
+DIGITAL_INPUT  Recall_Preset_6_trig;          DIGITAL_OUTPUT Preset_6_Active_fb;
+DIGITAL_INPUT  Recall_Preset_7_trig;          DIGITAL_OUTPUT Preset_7_Active_fb;
+DIGITAL_INPUT  Recall_Preset_8_trig;          DIGITAL_OUTPUT Preset_8_Active_fb;
+DIGITAL_INPUT  Recall_Preset_9_trig;          DIGITAL_OUTPUT Preset_9_Active_fb;
+DIGITAL_INPUT  Recall_Preset_10_trig;         DIGITAL_OUTPUT Preset_10_Active_fb;
+DIGITAL_INPUT  Recall_Preset_11_trig;         DIGITAL_OUTPUT Preset_11_Active_fb;
+DIGITAL_INPUT  Recall_Preset_12_trig;         DIGITAL_OUTPUT Preset_12_Active_fb;
+DIGITAL_INPUT  Recall_Preset_13_trig;         DIGITAL_OUTPUT Preset_13_Active_fb;
+DIGITAL_INPUT  Recall_Preset_14_trig;         DIGITAL_OUTPUT Preset_14_Active_fb;
+DIGITAL_INPUT  Recall_Preset_15_trig;         DIGITAL_OUTPUT Preset_15_Active_fb;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_0_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_1_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_2_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_3_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_4_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_5_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_6_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_7_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_8_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_9_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_10_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_11_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_12_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_13_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_14_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Clear_Preset_15_trig;          DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Preset_Mode_PTZF_Only_trig;    DIGITAL_OUTPUT Is_Preset_Mode_PTZF_Only_fb;
+DIGITAL_INPUT  Preset_Mode_PTZF_CCU_trig;     DIGITAL_OUTPUT Is_Preset_Mode_PTZF_CCU_fb;
+DIGITAL_INPUT  Preset_Mode_PTZF_TriSync_trig; DIGITAL_OUTPUT Is_Preset_Mode_PTZF_TriSync_fb;
+DIGITAL_INPUT  Preset_Mode_PTZF_CCU_TriSync_trig; DIGITAL_OUTPUT Is_Preset_Mode_PTZF_CCU_TriSync_fb;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  AE_Mode_Auto_trig;             DIGITAL_OUTPUT Is_AE_Mode_Auto_fb;
+DIGITAL_INPUT  AE_Mode_Manual_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Backlight_On_trig;             DIGITAL_OUTPUT Backlight_Is_On_fb;
+DIGITAL_INPUT  Backlight_Off_trig;            DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  WDR_On_trig;                   DIGITAL_OUTPUT WDR_Is_On_fb;
+DIGITAL_INPUT  WDR_Off_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  High_Sensitivity_On_trig;      DIGITAL_OUTPUT Is_High_Sensitivity_On_fb;
+DIGITAL_INPUT  High_Sensitivity_Off_trig;     DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_Off_trig;      DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_1_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_2_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_3_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_4_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Noise_Reduction_5_trig;        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Iris_Up_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Iris_Down_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Iris_Reset_trig;               DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Set_Iris_Level_trig;           DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Gain_Up_trig;                  DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Gain_Down_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Gain_Reset_trig;               DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Aperture_Up_trig;              DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Aperture_Down_trig;            DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Shutter_Up_trig;               DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Shutter_Down_trig;             DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Tally_On_trig;                 DIGITAL_OUTPUT Is_Tally_On_fb;
+DIGITAL_INPUT  Tally_Off_trig;                DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Trigger_One_Push_WB_Calibrate_trig; DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  WB_Mode_Auto_trig;             DIGITAL_OUTPUT Is_WB_Mode_Auto_fb;
+DIGITAL_INPUT  WB_Mode_Indoor_trig;           DIGITAL_OUTPUT Is_WB_Mode_Indoor_fb;
+DIGITAL_INPUT  WB_Mode_Outdoor_trig;          DIGITAL_OUTPUT Is_WB_Mode_Outdoor_fb;
+DIGITAL_INPUT  WB_Mode_One_Push_trig;         DIGITAL_OUTPUT Is_WB_Mode_One_Push_fb;
+DIGITAL_INPUT  WB_Mode_Manual_trig;           DIGITAL_OUTPUT Is_WB_Mode_Manual_fb;
+DIGITAL_INPUT  _SKIP_;                        DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Query_All_Status_trig;         DIGITAL_OUTPUT _SKIP_;
+DIGITAL_INPUT  Set_PTZ_Position_trig;         DIGITAL_OUTPUT _SKIP_;
 
 //-------------------- ANALOG INPUTS / OUTPUTS --------------------
-ANALOG_INPUT   Pan_Speed_ain;                 ANALOG_OUTPUT  Pan_Position_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   Tilt_Speed_ain;                ANALOG_OUTPUT  Tilt_Position_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   Zoom_Speed_ain;                ANALOG_OUTPUT  Zoom_Position_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   Preset_Pan_Speed_ain;          ANALOG_OUTPUT  Focus_Position_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   Preset_Tilt_Speed_ain;         ANALOG_OUTPUT  Iris_Level_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   Preset_Zoom_Speed_ain;         ANALOG_OUTPUT  Gain_Level_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   Tri_Sync_Speed_ain;            ANALOG_OUTPUT  Red_Gain_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   Set_Zoom_Position_ain;         ANALOG_OUTPUT  Blue_Gain_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   Set_Iris_Level_ain;            ANALOG_OUTPUT  Shutter_Level_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   Focus_Speed_ain;               ANALOG_OUTPUT  Aperture_Level_fb; INTEGER_PARAMETER _SKIP_;
-ANALOG_INPUT   _SKIP_;                        ANALOG_OUTPUT  Noise_Reduction_Level_fb; INTEGER_PARAMETER _SKIP_;
+ANALOG_INPUT   Pan_Speed_ain;                 ANALOG_OUTPUT  Pan_Position_fb;
+ANALOG_INPUT   Tilt_Speed_ain;                ANALOG_OUTPUT  Tilt_Position_fb;
+ANALOG_INPUT   Zoom_Speed_ain;                ANALOG_OUTPUT  Zoom_Position_fb;
+ANALOG_INPUT   Preset_Pan_Speed_ain;          ANALOG_OUTPUT  Focus_Position_fb;
+ANALOG_INPUT   Preset_Tilt_Speed_ain;         ANALOG_OUTPUT  Iris_Level_fb;
+ANALOG_INPUT   Preset_Zoom_Speed_ain;         ANALOG_OUTPUT  Gain_Level_fb;
+ANALOG_INPUT   Tri_Sync_Speed_ain;            ANALOG_OUTPUT  Red_Gain_fb;
+ANALOG_INPUT   Set_Zoom_Position_ain;         ANALOG_OUTPUT  Blue_Gain_fb;
+ANALOG_INPUT   Set_Iris_Level_ain;            ANALOG_OUTPUT  Shutter_Level_fb;
+ANALOG_INPUT   Focus_Speed_ain;               ANALOG_OUTPUT  Aperture_Level_fb;
+ANALOG_INPUT   Set_Pan_Position_ain;          ANALOG_OUTPUT  _SKIP_;
+ANALOG_INPUT   Set_Tilt_Position_ain;         ANALOG_OUTPUT  _SKIP_;
+ANALOG_INPUT   _SKIP_;                        ANALOG_OUTPUT  Noise_Reduction_Level_fb;
 
 //-------------------- SERIAL INPUTS / OUTPUTS --------------------
-STRING_INPUT   _SKIP_;                        STRING_OUTPUT  Model_Name_fb$; INTEGER_PARAMETER _SKIP_;
-STRING_INPUT   _SKIP_;                        STRING_OUTPUT  IP_Address_fb$; INTEGER_PARAMETER _SKIP_;
-STRING_INPUT   _SKIP_;                        STRING_OUTPUT  Debug_fb$; INTEGER_PARAMETER _SKIP_;
-STRING_INPUT   _SKIP_;                        STRING_OUTPUT  _SKIP_; INTEGER_PARAMETER _SKIP_;
+STRING_INPUT   _SKIP_;                        STRING_OUTPUT  Model_Name_fb$;
+STRING_INPUT   _SKIP_;                        STRING_OUTPUT  IP_Address_fb$;
+STRING_INPUT   _SKIP_;                        STRING_OUTPUT  Debug_fb$;
+STRING_INPUT   _SKIP_;                        STRING_OUTPUT  OSD_Menu_Is_On_fb$;
+STRING_INPUT   _SKIP_;                        STRING_OUTPUT  OSD_Menu_fb$;
 BUFFER_INPUT   RS232_rx$[MAX_SERIAL_BUFFER_SIZE];
-STRING_OUTPUT  RS232_tx$; INTEGER_PARAMETER _SKIP_;
+STRING_OUTPUT  RS232_tx$;
 
 //================================================================================
 // PARAMETERS
@@ -183,15 +193,15 @@ INTEGER_PARAMETER Camera_ID;
 INTEGER g_bInitialized;
 INTEGER g_bStoreModeActive;
 INTEGER g_nCurrentPreset;
-INTEGER g_nRecalledPreset; // Stores the last preset number recalled
-INTEGER g_bIsTallyOn;      // Stores the emulated tally state
-INTEGER g_nPresetStoreAction; // Determines what is stored with the preset
+INTEGER g_nRecalledPreset;
+INTEGER g_bIsTallyOn;
+INTEGER g_nPresetStoreAction;
+INTEGER g_bRebooting;
 
-// Pending query flags
 INTEGER g_bWaitingForResponse;
 STRING  g_sLastQuery[MAX_COMMAND_SIZE];
 STRING  g_sLastCommandPayload[MAX_COMMAND_SIZE];
-INTEGER g_bPresetRecallSent; // Flag to track when a preset recall has been sent
+INTEGER g_bPresetRecallSent;
 
 //================================================================================
 // PARAMETER PROPERTIES
@@ -206,9 +216,6 @@ INTEGER g_bPresetRecallSent; // Flag to track when a preset recall has been sent
 // HELPER FUNCTIONS
 //================================================================================
 
-// New helper function to convert a raw string of bytes into a readable hex string.
-// This prevents the debugger from misinterpreting non-printable characters and ensures
-// leading zeros are shown.
 STRING_FUNCTION FormatStringAsHex(STRING sIn)
 {
     INTEGER i;
@@ -223,9 +230,6 @@ STRING_FUNCTION FormatStringAsHex(STRING sIn)
     RETURN(sOut);
 }
 
-// This function clears the query tracking flags.
-// It is called when a response is
-// received or a timeout occurs.
 FUNCTION ClearPendingQueries()
 {
     g_bWaitingForResponse = 0;
@@ -234,7 +238,7 @@ FUNCTION ClearPendingQueries()
 
 FUNCTION ClearAllPresetFeedback()
 {
-    g_nCurrentPreset = -1; // Set to invalid preset
+    g_nCurrentPreset = -1;
     Preset_0_Active_fb = 0;
     Preset_1_Active_fb = 0;
     Preset_2_Active_fb = 0;
@@ -253,84 +257,62 @@ FUNCTION ClearAllPresetFeedback()
     Preset_15_Active_fb = 0;
 }
 
-// This function sends a query and sets up a timeout for the response.
+FUNCTION SendCommand(STRING sCommandPayload)
+{
+    STRING sFullCommand[MAX_COMMAND_SIZE];
+    g_sLastCommandPayload = sCommandPayload;
+    sFullCommand = CHR(0x80 + Camera_ID) + CMD_TYPE_COMMAND + sCommandPayload + CMD_TERMINATOR;
+    RS232_tx$ = sFullCommand;
+    Debug_fb$ = "TX: " + FormatStringAsHex(sFullCommand);
+    DELAY(COMMAND_DELAY_MS);
+}
+
 FUNCTION StartQuery(STRING sQueryPayload)
 {
     STRING sFullCommand[MAX_COMMAND_SIZE];
-
-    // Prevent sending a new query while waiting for a response to a previous one.
     IF (g_bWaitingForResponse = 1)
     {
         Debug_fb$ = "Query ignored, waiting for response to: " + FormatStringAsHex(g_sLastQuery);
-        Print("Query ignored, waiting for response to: %s\n", FormatStringAsHex(g_sLastQuery));
         RETURN;
     }
-
     g_sLastQuery = sQueryPayload;
     g_bWaitingForResponse = 1;
     sFullCommand = CHR(0x80 + Camera_ID) + CMD_TYPE_INQUIRY + sQueryPayload + CMD_TERMINATOR;
     RS232_tx$ = sFullCommand;
     Debug_fb$ = "TX: " + FormatStringAsHex(sFullCommand);
-    Print("StartQuery: %s\n", FormatStringAsHex(sFullCommand));
-
-    // Set a timeout. If a response is not received in time, the system will
-    // reset the query flags and be ready for the next command.
     WAIT(RESPONSE_TIMEOUT_HS, Response_Timeout_Handler)
     {
-        // Check if we are still waiting. If so, a timeout has occurred.
         IF (g_bWaitingForResponse = 1)
         {
             Debug_fb$ = "Timeout waiting for response to: " + FormatStringAsHex(g_sLastQuery);
-            Print("Timeout waiting for response to: %s\n", FormatStringAsHex(g_sLastQuery));
             CALL ClearPendingQueries();
         }
     }
 }
 
-// This function sends a regular command (not an inquiry).
-FUNCTION SendCommand(STRING sCommandPayload)
-{
-    STRING sFullCommand[MAX_COMMAND_SIZE];
-
-    g_sLastCommandPayload = sCommandPayload; // Store the command being sent
-
-    sFullCommand = CHR(0x80 + Camera_ID) + CMD_TYPE_COMMAND + sCommandPayload + CMD_TERMINATOR;
-    RS232_tx$ = sFullCommand;
-    Debug_fb$ = "TX: " + FormatStringAsHex(sFullCommand);
-    Print("SendCommand: %s\n", FormatStringAsHex(sFullCommand));
-}
-
-// Sends a command then immediately issues a query to get updated status.
 FUNCTION SendCommandAndQuery(STRING sCommand, STRING sQuery)
 {
     CALL SendCommand(sCommand);
-    DELAY(COMMAND_DELAY_MS);
     CALL StartQuery(sQuery);
 }
 
-// Sends the command to set the global non-TriSync preset speed for PTZ
 FUNCTION SendPresetSpeedCommand(INTEGER nPanSpeed, INTEGER nTiltSpeed, INTEGER nZoomSpeed)
 {
     STRING sCmd[10];
     INTEGER nP, nT, nZ;
-
     nP = nPanSpeed;
     nT = nTiltSpeed;
     nZ = nZoomSpeed;
-
-    // Clamp speeds to valid ranges
     IF (nP < 1) { nP = 1; }
     IF (nP > 18) { nP = 18; }
     IF (nT < 1) { nT = 1; }
     IF (nT > 14) { nT = 14; }
     IF (nZ < 1) { nZ = 1; }
     IF (nZ > 7) { nZ = 7; }
-
     MAKESTRING(sCmd, "\x7E\x01\x0B%s%s%s", CHR(nP), CHR(nT), CHR(nZ));
     CALL SendCommand(sCmd);
 }
 
-// Sets the feedback for the preset mode buttons
 FUNCTION UpdatePresetModeFeedback()
 {
     Is_Preset_Mode_PTZF_Only_fb = (g_nPresetStoreAction = PRESET_ACTION_SET);
@@ -339,25 +321,22 @@ FUNCTION UpdatePresetModeFeedback()
     Is_Preset_Mode_PTZF_CCU_TriSync_fb = (g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE);
 }
 
-// --- Feedback Processing Functions ---
-
-// Updates preset feedback based on a given preset number
 FUNCTION UpdatePresetFeedback(INTEGER nPreset)
 {
     CALL ClearAllPresetFeedback();
     g_nCurrentPreset = nPreset;
     SWITCH (nPreset)
     {
-        CASE (0):  { Preset_0_Active_fb = 1; }
-        CASE (1):  { Preset_1_Active_fb = 1; }
-        CASE (2):  { Preset_2_Active_fb = 1; }
-        CASE (3):  { Preset_3_Active_fb = 1; }
-        CASE (4):  { Preset_4_Active_fb = 1; }
-        CASE (5):  { Preset_5_Active_fb = 1; }
-        CASE (6):  { Preset_6_Active_fb = 1; }
-        CASE (7):  { Preset_7_Active_fb = 1; }
-        CASE (8):  { Preset_8_Active_fb = 1; }
-        CASE (9):  { Preset_9_Active_fb = 1; }
+        CASE (0): { Preset_0_Active_fb = 1; }
+        CASE (1): { Preset_1_Active_fb = 1; }
+        CASE (2): { Preset_2_Active_fb = 1; }
+        CASE (3): { Preset_3_Active_fb = 1; }
+        CASE (4): { Preset_4_Active_fb = 1; }
+        CASE (5): { Preset_5_Active_fb = 1; }
+        CASE (6): { Preset_6_Active_fb = 1; }
+        CASE (7): { Preset_7_Active_fb = 1; }
+        CASE (8): { Preset_8_Active_fb = 1; }
+        CASE (9): { Preset_9_Active_fb = 1; }
         CASE (10): { Preset_10_Active_fb = 1; }
         CASE (11): { Preset_11_Active_fb = 1; }
         CASE (12): { Preset_12_Active_fb = 1; }
@@ -370,10 +349,7 @@ FUNCTION UpdatePresetFeedback(INTEGER nPreset)
 FUNCTION SendPresetCommand(INTEGER nAction, INTEGER nPreset)
 {
     STRING sCmd[20];
-    INTEGER finalAction;
-    INTEGER speed;
-    INTEGER tens, ones, encodedSpeed;
-
+    INTEGER finalAction, speed, tens, ones, encodedSpeed;
     IF (nAction = PRESET_ACTION_SET)
     {
         finalAction = g_nPresetStoreAction;
@@ -382,21 +358,11 @@ FUNCTION SendPresetCommand(INTEGER nAction, INTEGER nPreset)
     {
         finalAction = nAction;
     }
-
-    // Check if it's a Tri-Sync action and build the command accordingly
     IF (finalAction = PRESET_ACTION_SET_TRISYNC || finalAction = PRESET_ACTION_SET_TRISYNC_SCENE)
     {
         speed = Tri_Sync_Speed_ain;
-        IF (speed < 1)
-        {
-            speed = 1;
-        }
-        IF (speed > 24)
-        {
-            speed = 24;
-        }
-
-        // Convert the decimal speed into a BCD-style byte.
+        IF (speed < 1) { speed = 1; }
+        IF (speed > 24) { speed = 24; }
         tens = speed / 10;
         ones = speed MOD 10;
         encodedSpeed = (tens * 16) + ones;
@@ -404,14 +370,11 @@ FUNCTION SendPresetCommand(INTEGER nAction, INTEGER nPreset)
     }
     ELSE
     {
-        // Standard non-Tri-Sync store (with or without scene)
         sCmd = "\x04\x3F" + CHR(finalAction) + CHR(nPreset);
     }
     CALL SendCommand(sCmd);
 }
 
-// Handles the logic for a preset button press, which can either be a recall
-// or a store action depending on the state of g_bStoreModeActive.
 FUNCTION HandlePresetAction(INTEGER nPreset)
 {
     IF (g_bStoreModeActive = 1)
@@ -428,143 +391,77 @@ FUNCTION HandlePresetAction(INTEGER nPreset)
     }
 }
 
+// --- Feedback Processing Functions ---
 FUNCTION ProcessPowerFeedback(STRING data)
 {
-    IF (BYTE(data, 3) = 2)
-    {
-        Is_On_fb = 1;
-        Is_Off_fb = 0;
-    }
-    ELSE IF (BYTE(data, 3) = 3)
-    {
-        Is_On_fb = 0;
-        Is_Off_fb = 1;
-    }
+    Is_On_fb = (BYTE(data, 3) = 2);
+    Is_Off_fb = !Is_On_fb;
 }
-
 FUNCTION ProcessMuteFeedback(STRING data)
 {
-    IF (BYTE(data, 3) = 2)
-    {
-        Video_Is_Muted_fb = 1;
-    }
-    ELSE
-    {
-        Video_Is_Muted_fb = 0;
-    }
+    Video_Is_Muted_fb = (BYTE(data, 3) = 2);
 }
-
 FUNCTION ProcessAutoFocusFeedback(STRING data)
 {
-    IF (BYTE(data, 3) = 2)
-    {
-        Is_Auto_Focus_On_fb = 1;
-    }
-    ELSE
-    {
-        Is_Auto_Focus_On_fb = 0;
-    }
+    Is_Auto_Focus_On_fb = (BYTE(data, 3) = 2);
 }
-
 FUNCTION ProcessAEFeedback(STRING data)
 {
-    IF (BYTE(data, 3) = 0)
-    {
-        Is_AE_Mode_Auto_fb = 1;
-    }
-    ELSE
-    {
-        Is_AE_Mode_Auto_fb = 0;
-    }
+    Is_AE_Mode_Auto_fb = (BYTE(data, 3) = 0);
 }
-
 FUNCTION ProcessBacklightFeedback(STRING data)
 {
-    IF (BYTE(data, 3) = 2)
-    {
-        Backlight_Is_On_fb = 1;
-    }
-    ELSE
-    {
-        Backlight_Is_On_fb = 0;
-    }
+    Backlight_Is_On_fb = (BYTE(data, 3) = 2);
 }
-
 FUNCTION ProcessWDRFeedback(STRING data)
 {
-    IF (BYTE(data, 3) = 2)
-    {
-        WDR_Is_On_fb = 1;
-    }
-    ELSE
-    {
-        WDR_Is_On_fb = 0;
-    }
+    WDR_Is_On_fb = (BYTE(data, 3) = 2);
 }
-
 FUNCTION ProcessHighSenseFeedback(STRING data)
 {
-    IF (BYTE(data, 3) = 2)
-    {
-        Is_High_Sensitivity_On_fb = 1;
-    }
-    ELSE
-    {
-        Is_High_Sensitivity_On_fb = 0;
-    }
+    Is_High_Sensitivity_On_fb = (BYTE(data, 3) = 2);
 }
-
 FUNCTION ProcessPTPosFeedback(STRING data)
 {
     Pan_Position_fb = (BYTE(data, 4) * 4096) + (BYTE(data, 5) * 256) + (BYTE(data, 6) * 16) + BYTE(data, 7);
     Tilt_Position_fb = (BYTE(data, 8) * 4096) + (BYTE(data, 9) * 256) + (BYTE(data, 10) * 16) + BYTE(data, 11);
 }
-
 FUNCTION ProcessZoomPosFeedback(STRING data)
 {
     Zoom_Position_fb = (BYTE(data, 4) * 4096) + (BYTE(data, 5) * 256) + (BYTE(data, 6) * 16) + BYTE(data, 7);
 }
-
 FUNCTION ProcessFocusPosFeedback(STRING data)
 {
     Focus_Position_fb = (BYTE(data, 4) * 4096) + (BYTE(data, 5) * 256) + (BYTE(data, 6) * 16) + BYTE(data, 7);
 }
-
 FUNCTION ProcessIrisFeedback(STRING data)
 {
     Iris_Level_fb = (BYTE(data, 5) * 16) + BYTE(data, 6);
 }
-
 FUNCTION ProcessGainFeedback(STRING data)
 {
     Gain_Level_fb = (BYTE(data, 5) * 16) + BYTE(data, 6);
 }
-
 FUNCTION ProcessRGainFeedback(STRING data)
 {
     Red_Gain_fb = (BYTE(data, 5) * 16) + BYTE(data, 6);
 }
-
 FUNCTION ProcessBGainFeedback(STRING data)
 {
     Blue_Gain_fb = (BYTE(data, 5) * 16) + BYTE(data, 6);
 }
-
 FUNCTION ProcessShutterFeedback(STRING data)
 {
     Shutter_Level_fb = (BYTE(data, 5) * 16) + BYTE(data, 6);
 }
-
 FUNCTION ProcessApertureFeedback(STRING data)
 {
     Aperture_Level_fb = (BYTE(data, 5) * 16) + BYTE(data, 6);
 }
-
 FUNCTION ProcessNoiseReductionFeedback(STRING data)
 {
     Noise_Reduction_Level_fb = BYTE(data, 3);
 }
-
 FUNCTION ProcessWBModeFeedback(STRING data)
 {
     INTEGER nMode;
@@ -575,7 +472,6 @@ FUNCTION ProcessWBModeFeedback(STRING data)
     Is_WB_Mode_One_Push_fb = (nMode = 3);
     Is_WB_Mode_Manual_fb = (nMode = 5);
 }
-
 FUNCTION ProcessPresetModeFeedback(STRING data)
 {
     INTEGER nMode;
@@ -585,120 +481,110 @@ FUNCTION ProcessPresetModeFeedback(STRING data)
     Is_Preset_Mode_PTZF_TriSync_fb = (nMode = 2);
     Is_Preset_Mode_PTZF_Only_fb = (nMode = 3);
 }
-
 FUNCTION ProcessPresetStatusFeedback(STRING data)
 {
     CALL UpdatePresetFeedback(BYTE(data, 3));
 }
-
 FUNCTION ProcessModelNameFeedback(STRING data)
 {
-    INTEGER modelByte1, modelByte2;
-    modelByte1 = BYTE(data, 3);
-    modelByte2 = BYTE(data, 4);
-
-    debug_fb$ = "Processing Model Name Feedback...";
-
-    // Looks up the model name based on the unique byte pair in the response.
-    // The values are derived from the Vaddio manuals.
-    IF (modelByte1 = 0x05 && modelByte2 = 0x06) { Model_Name_fb$ = "RoboSHOT 12 HD-SDI"; }
-    ELSE IF (modelByte1 = 0x05 && modelByte2 = 0x07) { Model_Name_fb$ = "RoboSHOT 30 HD-SDI"; }
-    ELSE IF (modelByte1 = 0x05 && modelByte2 = 0x08) { Model_Name_fb$ = "RoboSHOT 12 CAT-5"; }
-    ELSE IF (modelByte1 = 0x05 && modelByte2 = 0x09) { Model_Name_fb$ = "RoboSHOT 30 CAT-5"; }
-    ELSE IF (modelByte1 = 0x08 && modelByte2 = 0x00) { Model_Name_fb$ = "RoboSHOT 12 HDMI"; }
-    ELSE IF (modelByte1 = 0x08 && modelByte2 = 0x01) { Model_Name_fb$ = "RoboSHOT 30 HDMI"; }
-    ELSE IF (modelByte1 = 0x08 && modelByte2 = 0x02) { Model_Name_fb$ = "RoboSHOT 12 HDBT"; }
-    ELSE IF (modelByte1 = 0x08 && modelByte2 = 0x03) { Model_Name_fb$ = "RoboSHOT 30 HDBT"; }
-    ELSE IF (modelByte1 = 0x08 && modelByte2 = 0x06) { Model_Name_fb$ = "RoboSHOT 12E SDI"; }
-    ELSE IF (modelByte1 = 0x08 && modelByte2 = 0x07) { Model_Name_fb$ = "RoboSHOT 30E SDI"; }
-    ELSE IF (modelByte1 = 0x08 && modelByte2 = 0x08) { Model_Name_fb$ = "RoboSHOT 20 UHD"; }
-    ELSE IF (modelByte1 = 0x08 && modelByte2 = 0x0A) { Model_Name_fb$ = "RoboSHOT 12E NDI"; }
-    ELSE IF (modelByte1 = 0x08 && modelByte2 = 0x0B) { Model_Name_fb$ = "RoboSHOT 30E NDI"; }
+    INTEGER mb1, mb2;
+    mb1 = BYTE(data, 3);
+    mb2 = BYTE(data, 4);
+    IF (mb1 = 0x05 && mb2 = 0x06) { Model_Name_fb$ = "RoboSHOT 12 HD-SDI"; }
+    ELSE IF (mb1 = 0x05 && mb2 = 0x07) { Model_Name_fb$ = "RoboSHOT 30 HD-SDI"; }
+    ELSE IF (mb1 = 0x05 && mb2 = 0x08) { Model_Name_fb$ = "RoboSHOT 12 CAT-5"; }
+    ELSE IF (mb1 = 0x05 && mb2 = 0x09) { Model_Name_fb$ = "RoboSHOT 30 CAT-5"; }
+    ELSE IF (mb1 = 0x08 && mb2 = 0x00) { Model_Name_fb$ = "RoboSHOT 12 HDMI"; }
+    ELSE IF (mb1 = 0x08 && mb2 = 0x01) { Model_Name_fb$ = "RoboSHOT 30 HDMI"; }
+    ELSE IF (mb1 = 0x08 && mb2 = 0x02) { Model_Name_fb$ = "RoboSHOT 12 HDBT"; }
+    ELSE IF (mb1 = 0x08 && mb2 = 0x03) { Model_Name_fb$ = "RoboSHOT 30 HDBT"; }
+    ELSE IF (mb1 = 0x08 && mb2 = 0x06) { Model_Name_fb$ = "RoboSHOT 12E SDI"; }
+    ELSE IF (mb1 = 0x08 && mb2 = 0x07) { Model_Name_fb$ = "RoboSHOT 30E SDI"; }
+    ELSE IF (mb1 = 0x08 && mb2 = 0x08) { Model_Name_fb$ = "RoboSHOT 20 UHD"; }
+    ELSE IF (mb1 = 0x08 && mb2 = 0x0A) { Model_Name_fb$ = "RoboSHOT 12E NDI"; }
+    ELSE IF (mb1 = 0x08 && mb2 = 0x0B) { Model_Name_fb$ = "RoboSHOT 30E NDI"; }
     ELSE { Model_Name_fb$ = "Unknown Vaddio Model"; }
 }
-
 FUNCTION ProcessIPAddressFeedback(STRING data)
 {
-    STRING sFormattedIP[20];
+    STRING sIP[20];
     INTEGER o1, o2, o3, o4;
-    // The IP address is encoded as single digits per byte,
-    // starting from the 8th byte of the response packet.
     o1 = (BYTE(data, 8) * 100) + (BYTE(data, 9) * 10) + BYTE(data, 10);
     o2 = (BYTE(data, 11) * 100) + (BYTE(data, 12) * 10) + BYTE(data, 13);
     o3 = (BYTE(data, 14) * 100) + (BYTE(data, 15) * 10) + BYTE(data, 16);
     o4 = (BYTE(data, 17) * 100) + (BYTE(data, 18) * 10) + BYTE(data, 19);
-    MAKESTRING(sFormattedIP, "%d.%03d.%d.%d", o1, o2, o3, o4);
-    IP_Address_fb$ = sFormattedIP;
+    MAKESTRING(sIP, "%d.%d.%d.%d", o1, o2, o3, o4);
+    IP_Address_fb$ = sIP;
+}
+FUNCTION ProcessIPStreamFeedback(STRING data)
+{
+    Is_IP_Stream_On_fb = (BYTE(data, 3) = 1);
+}
+FUNCTION ProcessOSDFeedback(STRING data)
+{
+    OSD_Menu_Is_On_fb$ = ITOA(BYTE(data, 3) = 1);
+    OSD_Menu_fb$ = data;
 }
 
 
-// Master response parser - routes responses to the correct processing function.
 FUNCTION ParseResponse(STRING sResponse)
 {
     INTEGER nResponseType;
-    Print("ParseResponse: Received '%s'\n", FormatStringAsHex(sResponse));
-    nResponseType = BYTE(sResponse, 2) & 0xF0; // Mask off the camera address from the response
-
+    nResponseType = BYTE(sResponse, 2) & 0xF0;
     IF (nResponseType = 0x40)
     {
         Debug_fb$ = "RX: ACK " + FormatStringAsHex(sResponse);
-        // An ACK means a command was received. We don't clear pending queries here,
-        // as we still expect a 0x50 completion message.
-        // Check if the ACK is for a power command we just sent
-        IF (g_sLastCommandPayload = "\x04\x00\x02") // Power On command
+        IF (g_sLastCommandPayload = "\x04\x00\x02")
         {
-            Is_On_fb = 1; Is_Off_fb = 0;
-            g_sLastCommandPayload = ""; // Clear the command tracker
+            Is_On_fb = 1;
+            Is_Off_fb = 0;
+            g_sLastCommandPayload = "";
         }
-        ELSE IF (g_sLastCommandPayload = "\x04\x00\x03") // Power Off command
+        ELSE IF (g_sLastCommandPayload = "\x04\x00\x03")
         {
-            Is_On_fb = 0; Is_Off_fb = 1;
-            g_sLastCommandPayload = ""; // Clear the command tracker
+            Is_On_fb = 0;
+            Is_Off_fb = 1;
+            g_sLastCommandPayload = "";
         }
     }
     ELSE IF (nResponseType = 0x50)
     {
-        // This is a "Completion" or "Inquiry Response" message.
-        // A response of 90 51 FF is a generic completion message that does not contain data.
-        // We must ignore it and wait for the actual data packet (e.g., 90 50 02 FF).
         IF (BYTE(sResponse, 2) = 0x51)
         {
             Debug_fb$ = "RX: Ignoring Generic Completion";
-            RETURN; // Exit without clearing any pending queries
+            RETURN;
         }
-
-        // Check if we were waiting for a specific inquiry response.
         IF (g_bWaitingForResponse = 1)
         {
-            // Match the response to the last query we sent.
-            IF (g_sLastQuery = "\x04\x00") { Debug_fb$ = "RX: Parsing Power Feedback"; CALL ProcessPowerFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x75") { Debug_fb$ = "RX: Parsing Mute Feedback"; CALL ProcessMuteFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x38") { Debug_fb$ = "RX: Parsing Auto Focus Feedback"; CALL ProcessAutoFocusFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x39") { Debug_fb$ = "RX: Parsing AE Mode Feedback"; CALL ProcessAEFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x33") { Debug_fb$ = "RX: Parsing Backlight Feedback"; CALL ProcessBacklightFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x3D") { Debug_fb$ = "RX: Parsing WDR Feedback"; CALL ProcessWDRFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x06\x12") { Debug_fb$ = "RX: Parsing Pan/Tilt Position"; CALL ProcessPTPosFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x47") { Debug_fb$ = "RX: Parsing Zoom Position"; CALL ProcessZoomPosFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x48") { Debug_fb$ = "RX: Parsing Focus Position"; CALL ProcessFocusPosFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x4B") { Debug_fb$ = "RX: Parsing Iris Level"; CALL ProcessIrisFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x4C") { Debug_fb$ = "RX: Parsing Gain Level"; CALL ProcessGainFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x35") { Debug_fb$ = "RX: Parsing White Balance Mode"; CALL ProcessWBModeFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x43") { Debug_fb$ = "RX: Parsing Red Gain"; CALL ProcessRGainFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x44") { Debug_fb$ = "RX: Parsing Blue Gain"; CALL ProcessBGainFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x4A") { Debug_fb$ = "RX: Parsing Shutter Level"; CALL ProcessShutterFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x42") { Debug_fb$ = "RX: Parsing Aperture Level"; CALL ProcessApertureFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x08\x0e") { Debug_fb$ = "RX: Parsing Model Name"; CALL ProcessModelNameFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x08\x4E\x00\x00") { Debug_fb$ = "RX: Parsing IP Address"; CALL ProcessIPAddressFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x5B") { Debug_fb$ = "RX: Parsing High Sensitivity Feedback"; CALL ProcessHighSenseFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x04\x53") { Debug_fb$ = "RX: Parsing Noise Reduction Feedback"; CALL ProcessNoiseReductionFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
-            ELSE IF (g_sLastQuery = "\x7E\x01\x3E") { Debug_fb$ = "RX: Parsing Preset Mode Feedback"; CALL ProcessPresetModeFeedback(sResponse); CALL ClearPendingQueries(); RETURN; }
+            IF (g_sLastQuery = "\x04\x00") { CALL ProcessPowerFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x75") { CALL ProcessMuteFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x38") { CALL ProcessAutoFocusFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x39") { CALL ProcessAEFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x33") { CALL ProcessBacklightFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x3D") { CALL ProcessWDRFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x06\x12") { CALL ProcessPTPosFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x47") { CALL ProcessZoomPosFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x48") { CALL ProcessFocusPosFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x4B") { CALL ProcessIrisFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x4C") { CALL ProcessGainFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x35") { CALL ProcessWBModeFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x43") { CALL ProcessRGainFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x44") { CALL ProcessBGainFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x4A") { CALL ProcessShutterFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x42") { CALL ProcessApertureFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x08\x0e") { CALL ProcessModelNameFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x08\x4E\x00\x00") { CALL ProcessIPAddressFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x5B") { CALL ProcessHighSenseFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x04\x53") { CALL ProcessNoiseReductionFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x7E\x01\x3E") { CALL ProcessPresetModeFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x7E\x01\x27") { CALL ProcessIPStreamFeedback(sResponse); }
+            ELSE IF (g_sLastQuery = "\x7E\x01\x2A") { CALL ProcessOSDFeedback(sResponse); }
+            CALL ClearPendingQueries();
         }
-
-        // If we get here, it means we received a 0x50 message but it didn't match
-        // any specific inquiry we sent. This is a generic "Completion" message.
-        Debug_fb$ = "RX: Command Complete " + FormatStringAsHex(sResponse);
-        // Since this was a simple completion, we can now clear the pending query flag.
-        CALL ClearPendingQueries();
+        ELSE
+        {
+            Debug_fb$ = "RX: Command Complete " + FormatStringAsHex(sResponse);
+        }
     }
     ELSE IF (nResponseType >= 0x60)
     {
@@ -707,35 +593,35 @@ FUNCTION ParseResponse(STRING sResponse)
     }
 }
 
-// Issues a series of inquiries to get the full camera status.
 FUNCTION QueryAllStatus()
 {
-    CALL StartQuery("\x04\x00");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x75");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x06\x12");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x47");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x48");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x38");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x39");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x4B");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x4C");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x43");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x44");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x4A");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x42");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x33");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x3D");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x35");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x08\x0e");           DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x08\x4E\x00\x00");   DELAY(COMMAND_DELAY_MS);
+    CALL StartQuery("\x04\x00");
+    CALL StartQuery("\x04\x75");
+    CALL StartQuery("\x06\x12");
+    CALL StartQuery("\x04\x47");
+    CALL StartQuery("\x04\x48");
+    CALL StartQuery("\x04\x38");
+    CALL StartQuery("\x04\x39");
+    CALL StartQuery("\x04\x4B");
+    CALL StartQuery("\x04\x4C");
+    CALL StartQuery("\x04\x43");
+    CALL StartQuery("\x04\x44");
+    CALL StartQuery("\x04\x4A");
+    CALL StartQuery("\x04\x42");
+    CALL StartQuery("\x04\x33");
+    CALL StartQuery("\x04\x3D");
+    CALL StartQuery("\x04\x35");
+    CALL StartQuery("\x08\x0e");
+    CALL StartQuery("\x08\x4E\x00\x00");
     CALL StartQuery("\x04\x53");
+    CALL StartQuery("\x7E\x01\x27");
+    CALL StartQuery("\x7E\x01\x2A");
 }
 
 FUNCTION DelayedInitialization()
 {
     g_bInitialized = 1;
     Debug_fb$ = "Module Initialized.";
-    Print("Vaddio RoboSHOT Module Initialized.\n");
     CALL SendPresetSpeedCommand(Preset_Pan_Speed_ain, Preset_Tilt_Speed_ain, Preset_Zoom_Speed_ain);
     CALL QueryAllStatus();
 }
@@ -748,250 +634,212 @@ THREADSAFE PUSH Power_On_trig
 {
     CALL SendCommandAndQuery("\x04\x00\x02", "\x04\x00");
 }
-
 THREADSAFE PUSH Power_Off_trig
 {
     CALL SendCommandAndQuery("\x04\x00\x03", "\x04\x00");
 }
-
 THREADSAFE PUSH Video_Mute_On_trig
 {
     CALL SendCommandAndQuery("\x04\x75\x02", "\x04\x75");
 }
-
 THREADSAFE PUSH Video_Mute_Off_trig
 {
     CALL SendCommandAndQuery("\x04\x75\x03", "\x04\x75");
 }
-
 THREADSAFE PUSH Video_Mute_Toggle_trig
 {
     CALL SendCommandAndQuery("\x04\x75\x10", "\x04\x75");
 }
+PUSH IP_Stream_Start_trig
+{
+    CALL SendCommandAndQuery("\x7E\x01\x27\x01", "\x7E\x01\x27");
+}
+PUSH IP_Stream_Stop_trig
+{
+    CALL SendCommandAndQuery("\x7E\x01\x27\x00", "\x7E\x01\x27");
+}
+PUSH System_Reboot_trig
+{
+    Rebooting_fb = 1;
+    g_bRebooting = 1;
+    CALL SendCommand("\x08\x01");
+    WAIT(600, Reboot_Complete)
+    {
+        Rebooting_fb = 0;
+        g_bRebooting = 0;
+        CALL QueryAllStatus();
+    }
+}
+PUSH System_Factory_Reset_trig
+{
+    CALL SendCommand("\x08\x02");
+}
 
 PUSH Pan_Left_trig
 {
-    STRING sCmd[10];
-    INTEGER nPanSpeed, nTiltSpeed;
-    // Default Speed Logic
-    nPanSpeed = Pan_Speed_ain;
-    nTiltSpeed = Tilt_Speed_ain;
-    IF (nPanSpeed = 0)
-    {
-        nPanSpeed = 12;
-    }
-    IF (nTiltSpeed = 0)
-    {
-        nTiltSpeed = 7;
-    }
-
+    STRING s[10];
+    INTEGER p, t;
+    p = Pan_Speed_ain;
+    t = Tilt_Speed_ain;
+    IF (p=0){p=12;}
+    IF (t=0){t=7;}
     CALL ClearAllPresetFeedback();
-    MAKESTRING(sCmd, "\x06\x01%s%s\x01\x03", CHR(nPanSpeed), CHR(nTiltSpeed));
-    CALL SendCommand(sCmd);
+    MAKESTRING(s, "\x06\x01%s%s\x01\x03", CHR(p), CHR(t));
+    CALL SendCommand(s);
 }
 RELEASE Pan_Left_trig
 {
     CALL SendCommand("\x06\x01\x00\x00\x03\x03");
 }
-
 PUSH Pan_Right_trig
 {
-    STRING sCmd[10];
-    INTEGER nPanSpeed, nTiltSpeed;
-
-    // Default Speed Logic
-    nPanSpeed = Pan_Speed_ain;
-    nTiltSpeed = Tilt_Speed_ain;
-    IF (nPanSpeed = 0)
-    {
-        nPanSpeed = 12;
-    }
-    IF (nTiltSpeed = 0)
-    {
-        nTiltSpeed = 7;
-    }
-
+    STRING s[10];
+    INTEGER p, t;
+    p = Pan_Speed_ain;
+    t = Tilt_Speed_ain;
+    IF (p=0){p=12;}
+    IF (t=0){t=7;}
     CALL ClearAllPresetFeedback();
-    MAKESTRING(sCmd, "\x06\x01%s%s\x02\x03", CHR(nPanSpeed), CHR(nTiltSpeed));
-    CALL SendCommand(sCmd);
+    MAKESTRING(s, "\x06\x01%s%s\x02\x03", CHR(p), CHR(t));
+    CALL SendCommand(s);
 }
 RELEASE Pan_Right_trig
 {
     CALL SendCommand("\x06\x01\x00\x00\x03\x03");
 }
-
 PUSH Tilt_Up_trig
 {
-    STRING sCmd[10];
-    INTEGER nPanSpeed, nTiltSpeed;
-
-    // Default Speed Logic
-    nPanSpeed = Pan_Speed_ain;
-    nTiltSpeed = Tilt_Speed_ain;
-    IF (nPanSpeed = 0)
-    {
-        nPanSpeed = 12;
-    }
-    IF (nTiltSpeed = 0)
-    {
-        nTiltSpeed = 7;
-    }
-
+    STRING s[10];
+    INTEGER p, t;
+    p = Pan_Speed_ain;
+    t = Tilt_Speed_ain;
+    IF (p=0){p=12;}
+    IF (t=0){t=7;}
     CALL ClearAllPresetFeedback();
-    MAKESTRING(sCmd, "\x06\x01%s%s\x03\x01", CHR(nPanSpeed), CHR(nTiltSpeed));
-    CALL SendCommand(sCmd);
+    MAKESTRING(s, "\x06\x01%s%s\x03\x01", CHR(p), CHR(t));
+    CALL SendCommand(s);
 }
 RELEASE Tilt_Up_trig
 {
     CALL SendCommand("\x06\x01\x00\x00\x03\x03");
 }
-
 PUSH Tilt_Down_trig
 {
-    STRING sCmd[10];
-    INTEGER nPanSpeed, nTiltSpeed;
-
-    // Default Speed Logic
-    nPanSpeed = Pan_Speed_ain;
-    nTiltSpeed = Tilt_Speed_ain;
-    IF (nPanSpeed = 0)
-    {
-        nPanSpeed = 12;
-    }
-    IF (nTiltSpeed = 0)
-    {
-        nTiltSpeed = 7;
-    }
-
+    STRING s[10];
+    INTEGER p, t;
+    p = Pan_Speed_ain;
+    t = Tilt_Speed_ain;
+    IF (p=0){p=12;}
+    IF (t=0){t=7;}
     CALL ClearAllPresetFeedback();
-    MAKESTRING(sCmd, "\x06\x01%s%s\x03\x02", CHR(nPanSpeed), CHR(nTiltSpeed));
-    CALL SendCommand(sCmd);
+    MAKESTRING(s, "\x06\x01%s%s\x03\x02", CHR(p), CHR(t));
+    CALL SendCommand(s);
 }
 RELEASE Tilt_Down_trig
 {
     CALL SendCommand("\x06\x01\x00\x00\x03\x03");
 }
-
 PUSH Pan_Tilt_Stop_trig
 {
-    STRING sCmd[10];
-    MAKESTRING(sCmd, "\x06\x01%s%s\x03\x03", CHR(Pan_Speed_ain), CHR(Tilt_Speed_ain));
-    CALL SendCommand(sCmd);
+    STRING s[10];
+    MAKESTRING(s, "\x06\x01%s%s\x03\x03", CHR(Pan_Speed_ain), CHR(Tilt_Speed_ain));
+    CALL SendCommand(s);
 }
 PUSH Go_Home_trig
 {
     CALL ClearAllPresetFeedback();
     CALL SendCommand("\x06\x04");
 }
+PUSH Set_PTZ_Position_trig
+{
+    STRING sCmd[20];
+    INTEGER p, q, r, s, t, u, v, w;
+    p = (Set_Pan_Position_ain & 0xF000) >> 12;
+    q = (Set_Pan_Position_ain & 0x0F00) >> 8;
+    r = (Set_Pan_Position_ain & 0x00F0) >> 4;
+    s = (Set_Pan_Position_ain & 0x000F);
+    t = (Set_Tilt_Position_ain & 0xF000) >> 12;
+    u = (Set_Tilt_Position_ain & 0x0F00) >> 8;
+    v = (Set_Tilt_Position_ain & 0x00F0) >> 4;
+    w = (Set_Tilt_Position_ain & 0x000F);
+    MAKESTRING(sCmd, "\x06\x02%s%s%s%s%s%s%s%s", CHR(p), CHR(q), CHR(r), CHR(s), CHR(t), CHR(u), CHR(v), CHR(w));
+    CALL SendCommand(sCmd);
+}
+
 
 PUSH Zoom_In_trig
 {
-    STRING sCmd[10];
-    INTEGER nZoomSpeed;
-    // Default Speed Logic
-    nZoomSpeed = Zoom_Speed_ain;
-    IF (nZoomSpeed = 0)
-    {
-        nZoomSpeed = 3;
-    }
-
+    STRING s[10];
+    INTEGER z;
+    z=Zoom_Speed_ain;
+    IF(z=0){z=3;}
     CALL ClearAllPresetFeedback();
-    MAKESTRING(sCmd, "\x04\x07%s", CHR(0x20 + nZoomSpeed));
-    CALL SendCommand(sCmd);
+    MAKESTRING(s, "\x04\x07%s", CHR(0x20 + z));
+    CALL SendCommand(s);
 }
 RELEASE Zoom_In_trig
 {
     CALL SendCommand("\x04\x07\x00");
 }
-
 PUSH Zoom_Out_trig
 {
-    STRING sCmd[10];
-    INTEGER nZoomSpeed;
-
-    // Default Speed Logic
-    nZoomSpeed = Zoom_Speed_ain;
-    IF (nZoomSpeed = 0)
-    {
-        nZoomSpeed = 3;
-    }
-
+    STRING s[10];
+    INTEGER z;
+    z=Zoom_Speed_ain;
+    IF(z=0){z=3;}
     CALL ClearAllPresetFeedback();
-    MAKESTRING(sCmd, "\x04\x07%s", CHR(0x30 + nZoomSpeed));
-    CALL SendCommand(sCmd);
+    MAKESTRING(s, "\x04\x07%s", CHR(0x30 + z));
+    CALL SendCommand(s);
 }
 RELEASE Zoom_Out_trig
 {
     CALL SendCommand("\x04\x07\x00");
 }
-
 PUSH Zoom_Stop_trig
 {
     CALL SendCommand("\x04\x07\x00");
 }
-
 PUSH Set_Zoom_Position_trig
 {
-    STRING sCmd[10];
-    INTEGER v,p,q,r,s_n;
-    CALL ClearAllPresetFeedback();
-    v = Set_Zoom_Position_ain;
-    p = (v & 0xf000) >> 12;
-    q = (v & 0x0f00) >> 8;
-    r = (v & 0x00f0) >> 4;
-    s_n = (v & 0x000f);
-    MAKESTRING(sCmd, "\x04\x47%s%s%s%s", CHR(p), CHR(q), CHR(r), CHR(s_n));
-    CALL SendCommand(sCmd);
+    STRING s[10];
+    INTEGER v,p,q,r,sn;
+    v=Set_Zoom_Position_ain;
+    p=(v & 0xf000)>>12;
+    q=(v & 0x0f00)>>8;
+    r=(v & 0x00f0)>>4;
+    sn=(v & 0x000f);
+    MAKESTRING(s,"\x04\x47%s%s%s%s",CHR(p),CHR(q),CHR(r),CHR(sn));
+    CALL SendCommand(s);
 }
 
 PUSH Focus_Far_trig
 {
-    STRING sCmd[10];
-    INTEGER nFocusSpeed;
-
-    // Get and validate focus speed
-    nFocusSpeed = Focus_Speed_ain;
-    IF (nFocusSpeed = 0)
-    {
-        nFocusSpeed = 3;
-    }
-    ELSE IF (nFocusSpeed > 7)
-    {
-        nFocusSpeed = 7;
-    }
-
-    sCmd = "\x04\x08" + CHR(0x20 + nFocusSpeed);
-    CALL SendCommand(sCmd);
+    STRING s[10];
+    INTEGER fs;
+    fs=Focus_Speed_ain;
+    IF(fs=0){fs=3;}
+    ELSE IF(fs>7){fs=7;}
+    s="\x04\x08"+CHR(0x20+fs);
+    CALL SendCommand(s);
 }
 RELEASE Focus_Far_trig
 {
     CALL SendCommand("\x04\x08\x00");
 }
-
 PUSH Focus_Near_trig
 {
-    STRING sCmd[10];
-    INTEGER nFocusSpeed;
-
-    // Get and validate focus speed
-    nFocusSpeed = Focus_Speed_ain;
-    IF (nFocusSpeed = 0)
-    {
-        nFocusSpeed = 3;
-    }
-    ELSE IF (nFocusSpeed > 7)
-    {
-        nFocusSpeed = 7;
-    }
-
-    sCmd = "\x04\x08" + CHR(0x30 + nFocusSpeed);
-    CALL SendCommand(sCmd);
+    STRING s[10];
+    INTEGER fs;
+    fs=Focus_Speed_ain;
+    IF(fs=0){fs=3;}
+    ELSE IF(fs>7){fs=7;}
+    s="\x04\x08"+CHR(0x30+fs);
+    CALL SendCommand(s);
 }
 RELEASE Focus_Near_trig
 {
     CALL SendCommand("\x04\x08\x00");
 }
-
 PUSH Focus_Stop_trig
 {
     CALL SendCommand("\x04\x08\x00");
@@ -1001,17 +849,14 @@ THREADSAFE PUSH Auto_Focus_On_trig
 {
     CALL SendCommandAndQuery("\x04\x38\x02", "\x04\x38");
 }
-
 THREADSAFE PUSH Auto_Focus_Off_trig
 {
     CALL SendCommandAndQuery("\x04\x38\x03", "\x04\x38");
 }
-
 THREADSAFE PUSH Auto_Focus_Toggle_trig
 {
     CALL SendCommandAndQuery("\x04\x38\x10", "\x04\x38");
 }
-
 PUSH Trigger_One_Push_Focus_trig
 {
     CALL SendCommand("\x04\x18\x01");
@@ -1019,141 +864,41 @@ PUSH Trigger_One_Push_Focus_trig
 
 PUSH Store_Next_Preset_trig
 {
-    // Toggle the store mode on each press.
     g_bStoreModeActive = !g_bStoreModeActive;
     Store_Preset_Active_fb = g_bStoreModeActive;
 }
-
-// --- Expanded Preset Handlers ---
-PUSH Recall_Preset_0_trig
-{
-    CALL HandlePresetAction(0);
-}
-PUSH Recall_Preset_1_trig
-{
-    CALL HandlePresetAction(1);
-}
-PUSH Recall_Preset_2_trig
-{
-    CALL HandlePresetAction(2);
-}
-PUSH Recall_Preset_3_trig
-{
-    CALL HandlePresetAction(3);
-}
-PUSH Recall_Preset_4_trig
-{
-    CALL HandlePresetAction(4);
-}
-PUSH Recall_Preset_5_trig
-{
-    CALL HandlePresetAction(5);
-}
-PUSH Recall_Preset_6_trig
-{
-    CALL HandlePresetAction(6);
-}
-PUSH Recall_Preset_7_trig
-{
-    CALL HandlePresetAction(7);
-}
-PUSH Recall_Preset_8_trig
-{
-    CALL HandlePresetAction(8);
-}
-PUSH Recall_Preset_9_trig
-{
-    CALL HandlePresetAction(9);
-}
-PUSH Recall_Preset_10_trig
-{
-    CALL HandlePresetAction(10);
-}
-PUSH Recall_Preset_11_trig
-{
-    CALL HandlePresetAction(11);
-}
-PUSH Recall_Preset_12_trig
-{
-    CALL HandlePresetAction(12);
-}
-PUSH Recall_Preset_13_trig
-{
-    CALL HandlePresetAction(13);
-}
-PUSH Recall_Preset_14_trig
-{
-    CALL HandlePresetAction(14);
-}
-PUSH Recall_Preset_15_trig
-{
-    CALL HandlePresetAction(15);
-}
-
-PUSH Clear_Preset_0_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 0);
-}
-PUSH Clear_Preset_1_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 1);
-}
-PUSH Clear_Preset_2_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 2);
-}
-PUSH Clear_Preset_3_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 3);
-}
-PUSH Clear_Preset_4_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 4);
-}
-PUSH Clear_Preset_5_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 5);
-}
-PUSH Clear_Preset_6_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 6);
-}
-PUSH Clear_Preset_7_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 7);
-}
-PUSH Clear_Preset_8_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 8);
-}
-PUSH Clear_Preset_9_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 9);
-}
-PUSH Clear_Preset_10_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 10);
-}
-PUSH Clear_Preset_11_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 11);
-}
-PUSH Clear_Preset_12_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 12);
-}
-PUSH Clear_Preset_13_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 13);
-}
-PUSH Clear_Preset_14_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 14);
-}
-PUSH Clear_Preset_15_trig
-{
-    CALL SendPresetCommand(PRESET_ACTION_RESET, 15);
-}
+PUSH Recall_Preset_0_trig { CALL HandlePresetAction(0); }
+PUSH Recall_Preset_1_trig { CALL HandlePresetAction(1); }
+PUSH Recall_Preset_2_trig { CALL HandlePresetAction(2); }
+PUSH Recall_Preset_3_trig { CALL HandlePresetAction(3); }
+PUSH Recall_Preset_4_trig { CALL HandlePresetAction(4); }
+PUSH Recall_Preset_5_trig { CALL HandlePresetAction(5); }
+PUSH Recall_Preset_6_trig { CALL HandlePresetAction(6); }
+PUSH Recall_Preset_7_trig { CALL HandlePresetAction(7); }
+PUSH Recall_Preset_8_trig { CALL HandlePresetAction(8); }
+PUSH Recall_Preset_9_trig { CALL HandlePresetAction(9); }
+PUSH Recall_Preset_10_trig { CALL HandlePresetAction(10); }
+PUSH Recall_Preset_11_trig { CALL HandlePresetAction(11); }
+PUSH Recall_Preset_12_trig { CALL HandlePresetAction(12); }
+PUSH Recall_Preset_13_trig { CALL HandlePresetAction(13); }
+PUSH Recall_Preset_14_trig { CALL HandlePresetAction(14); }
+PUSH Recall_Preset_15_trig { CALL HandlePresetAction(15); }
+PUSH Clear_Preset_0_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 0); }
+PUSH Clear_Preset_1_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 1); }
+PUSH Clear_Preset_2_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 2); }
+PUSH Clear_Preset_3_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 3); }
+PUSH Clear_Preset_4_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 4); }
+PUSH Clear_Preset_5_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 5); }
+PUSH Clear_Preset_6_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 6); }
+PUSH Clear_Preset_7_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 7); }
+PUSH Clear_Preset_8_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 8); }
+PUSH Clear_Preset_9_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 9); }
+PUSH Clear_Preset_10_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 10); }
+PUSH Clear_Preset_11_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 11); }
+PUSH Clear_Preset_12_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 12); }
+PUSH Clear_Preset_13_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 13); }
+PUSH Clear_Preset_14_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 14); }
+PUSH Clear_Preset_15_trig { CALL SendPresetCommand(PRESET_ACTION_RESET, 15); }
 
 PUSH Preset_Mode_PTZF_Only_trig
 {
@@ -1175,8 +920,6 @@ PUSH Preset_Mode_PTZF_CCU_TriSync_trig
     g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE;
     CALL UpdatePresetModeFeedback();
 }
-
-
 CHANGE Preset_Pan_Speed_ain, Preset_Tilt_Speed_ain, Preset_Zoom_Speed_ain
 {
     IF (g_bInitialized = 1)
@@ -1185,110 +928,36 @@ CHANGE Preset_Pan_Speed_ain, Preset_Tilt_Speed_ain, Preset_Zoom_Speed_ain
     }
 }
 
-THREADSAFE PUSH AE_Mode_Auto_trig
-{
-    CALL SendCommandAndQuery("\x04\x39\x00", "\x04\x39");
-}
-THREADSAFE PUSH AE_Mode_Manual_trig
-{
-    CALL SendCommandAndQuery("\x04\x39\x03", "\x04\x39");
-}
-PUSH Iris_Up_trig
-{
-    CALL SendCommand("\x04\x0B\x02");
-}
-PUSH Iris_Down_trig
-{
-    CALL SendCommand("\x04\x0B\x03");
-}
-THREADSAFE PUSH Iris_Reset_trig
-{
-    CALL SendCommandAndQuery("\x04\x0B\x00", "\x04\x4B");
-}
+THREADSAFE PUSH AE_Mode_Auto_trig { CALL SendCommandAndQuery("\x04\x39\x00", "\x04\x39"); }
+THREADSAFE PUSH AE_Mode_Manual_trig { CALL SendCommandAndQuery("\x04\x39\x03", "\x04\x39"); }
+PUSH Iris_Up_trig { CALL SendCommand("\x04\x0B\x02"); }
+PUSH Iris_Down_trig { CALL SendCommand("\x04\x0B\x03"); }
+THREADSAFE PUSH Iris_Reset_trig { CALL SendCommandAndQuery("\x04\x0B\x00", "\x04\x4B"); }
 THREADSAFE PUSH Set_Iris_Level_trig
 {
-    STRING sCmd[10];
-    MAKESTRING(sCmd, "\x04\x4B\x00\x00\x00%s", CHR(Set_Iris_Level_ain));
-    CALL SendCommand(sCmd);
-    DELAY(COMMAND_DELAY_MS);
-    CALL StartQuery("\x04\x4B");
+    STRING s[10];
+    MAKESTRING(s, "\x04\x4B\x00\x00\x00%s", CHR(Set_Iris_Level_ain));
+    CALL SendCommandAndQuery(s, "\x04\x4B");
 }
-PUSH Gain_Up_trig
-{
-    CALL SendCommand("\x04\x0C\x02");
-}
-PUSH Gain_Down_trig
-{
-    CALL SendCommand("\x04\x0C\x03");
-}
-THREADSAFE PUSH Gain_Reset_trig
-{
-    CALL SendCommandAndQuery("\x04\x0C\x00", "\x04\x4C");
-}
-THREADSAFE PUSH Backlight_On_trig
-{
-    CALL SendCommandAndQuery("\x04\x33\x02", "\x04\x33");
-}
-THREADSAFE PUSH Backlight_Off_trig
-{
-    CALL SendCommandAndQuery("\x04\x33\x03", "\x04\x33");
-}
-THREADSAFE PUSH WDR_On_trig
-{
-    CALL SendCommandAndQuery("\x04\x3D\x02", "\x04\x3D");
-}
-THREADSAFE PUSH WDR_Off_trig
-{
-    CALL SendCommandAndQuery("\x04\x3D\x03", "\x04\x3D");
-}
-THREADSAFE PUSH High_Sensitivity_On_trig
-{
-    CALL SendCommandAndQuery("\x04\x5B\x02", "\x04\x5B");
-}
-THREADSAFE PUSH High_Sensitivity_Off_trig
-{
-    CALL SendCommandAndQuery("\x04\x5B\x03", "\x04\x5B");
-}
-THREADSAFE PUSH Noise_Reduction_Off_trig
-{
-    CALL SendCommandAndQuery("\x04\x53\x00", "\x04\x53");
-}
-THREADSAFE PUSH Noise_Reduction_1_trig
-{
-    CALL SendCommandAndQuery("\x04\x53\x01", "\x04\x53");
-}
-THREADSAFE PUSH Noise_Reduction_2_trig
-{
-    CALL SendCommandAndQuery("\x04\x53\x02", "\x04\x53");
-}
-THREADSAFE PUSH Noise_Reduction_3_trig
-{
-    CALL SendCommandAndQuery("\x04\x53\x03", "\x04\x53");
-}
-THREADSAFE PUSH Noise_Reduction_4_trig
-{
-    CALL SendCommandAndQuery("\x04\x53\x04", "\x04\x53");
-}
-THREADSAFE PUSH Noise_Reduction_5_trig
-{
-    CALL SendCommandAndQuery("\x04\x53\x05", "\x04\x53");
-}
-PUSH Aperture_Up_trig
-{
-    CALL SendCommand("\x04\x02\x02");
-}
-PUSH Aperture_Down_trig
-{
-    CALL SendCommand("\x04\x02\x03");
-}
-PUSH Shutter_Up_trig
-{
-    CALL SendCommand("\x04\x0A\x02");
-}
-PUSH Shutter_Down_trig
-{
-    CALL SendCommand("\x04\x0A\x03");
-}
+PUSH Gain_Up_trig { CALL SendCommand("\x04\x0C\x02"); }
+PUSH Gain_Down_trig { CALL SendCommand("\x04\x0C\x03"); }
+THREADSAFE PUSH Gain_Reset_trig { CALL SendCommandAndQuery("\x04\x0C\x00", "\x04\x4C"); }
+THREADSAFE PUSH Backlight_On_trig { CALL SendCommandAndQuery("\x04\x33\x02", "\x04\x33"); }
+THREADSAFE PUSH Backlight_Off_trig { CALL SendCommandAndQuery("\x04\x33\x03", "\x04\x33"); }
+THREADSAFE PUSH WDR_On_trig { CALL SendCommandAndQuery("\x04\x3D\x02", "\x04\x3D"); }
+THREADSAFE PUSH WDR_Off_trig { CALL SendCommandAndQuery("\x04\x3D\x03", "\x04\x3D"); }
+THREADSAFE PUSH High_Sensitivity_On_trig { CALL SendCommandAndQuery("\x04\x5B\x02", "\x04\x5B"); }
+THREADSAFE PUSH High_Sensitivity_Off_trig { CALL SendCommandAndQuery("\x04\x5B\x03", "\x04\x5B"); }
+THREADSAFE PUSH Noise_Reduction_Off_trig { CALL SendCommandAndQuery("\x04\x53\x00", "\x04\x53"); }
+THREADSAFE PUSH Noise_Reduction_1_trig { CALL SendCommandAndQuery("\x04\x53\x01", "\x04\x53"); }
+THREADSAFE PUSH Noise_Reduction_2_trig { CALL SendCommandAndQuery("\x04\x53\x02", "\x04\x53"); }
+THREADSAFE PUSH Noise_Reduction_3_trig { CALL SendCommandAndQuery("\x04\x53\x03", "\x04\x53"); }
+THREADSAFE PUSH Noise_Reduction_4_trig { CALL SendCommandAndQuery("\x04\x53\x04", "\x04\x53"); }
+THREADSAFE PUSH Noise_Reduction_5_trig { CALL SendCommandAndQuery("\x04\x53\x05", "\x04\x53"); }
+PUSH Aperture_Up_trig { CALL SendCommand("\x04\x02\x02"); }
+PUSH Aperture_Down_trig { CALL SendCommand("\x04\x02\x03"); }
+PUSH Shutter_Up_trig { CALL SendCommand("\x04\x0A\x02"); }
+PUSH Shutter_Down_trig { CALL SendCommand("\x04\x0A\x03"); }
 PUSH Tally_On_trig
 {
     CALL SendCommand("\x7E\x01\x0A\x00\x02");
@@ -1305,26 +974,11 @@ PUSH Trigger_One_Push_WB_Calibrate_trig
 {
     CALL SendCommand("\x04\x10\x05");
 }
-THREADSAFE PUSH WB_Mode_Auto_trig
-{
-    CALL SendCommandAndQuery("\x04\x35\x00", "\x04\x35");
-}
-THREADSAFE PUSH WB_Mode_Indoor_trig
-{
-    CALL SendCommandAndQuery("\x04\x35\x01", "\x04\x35");
-}
-THREADSAFE PUSH WB_Mode_Outdoor_trig
-{
-    CALL SendCommandAndQuery("\x04\x35\x02", "\x04\x35");
-}
-THREADSAFE PUSH WB_Mode_One_Push_trig
-{
-    CALL SendCommandAndQuery("\x04\x35\x03", "\x04\x35");
-}
-THREADSAFE PUSH WB_Mode_Manual_trig
-{
-    CALL SendCommandAndQuery("\x04\x35\x05", "\x04\x35");
-}
+THREADSAFE PUSH WB_Mode_Auto_trig { CALL SendCommandAndQuery("\x04\x35\x00", "\x04\x35"); }
+THREADSAFE PUSH WB_Mode_Indoor_trig { CALL SendCommandAndQuery("\x04\x35\x01", "\x04\x35"); }
+THREADSAFE PUSH WB_Mode_Outdoor_trig { CALL SendCommandAndQuery("\x04\x35\x02", "\x04\x35"); }
+THREADSAFE PUSH WB_Mode_One_Push_trig { CALL SendCommandAndQuery("\x04\x35\x03", "\x04\x35"); }
+THREADSAFE PUSH WB_Mode_Manual_trig { CALL SendCommandAndQuery("\x04\x35\x05", "\x04\x35"); }
 
 PUSH Query_All_Status_trig
 {
@@ -1333,8 +987,7 @@ PUSH Query_All_Status_trig
 
 THREADSAFE CHANGE RS232_rx$
 {
-    STRING sLine[MAX_SERIAL_BUFFER_SIZE];
-    STRING sFullLine[MAX_SERIAL_BUFFER_SIZE];
+    STRING sLine[MAX_SERIAL_BUFFER_SIZE], sFullLine[MAX_SERIAL_BUFFER_SIZE];
     INTEGER nLineLen;
     WHILE(1)
     {
@@ -1365,29 +1018,27 @@ FUNCTION MAIN()
     Is_Tally_On_fb = 0;
     Store_Preset_Active_fb = 0;
     g_nCurrentPreset = -1;
-	g_sLastCommandPayload = "";
+    g_sLastCommandPayload = "";
+    g_bRebooting = 0;
+    Rebooting_fb = 0;
     CALL ClearPendingQueries();
-
-    // Check initial state of mode triggers first
-    IF (Preset_Mode_PTZF_CCU_TriSync_trig = 1)
+    IF (Preset_Mode_PTZF_CCU_TriSync_trig=1)
     {
-        g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC_SCENE;
+        g_nPresetStoreAction=PRESET_ACTION_SET_TRISYNC_SCENE;
     }
-    ELSE IF (Preset_Mode_PTZF_TriSync_trig = 1)
+    ELSE IF (Preset_Mode_PTZF_TriSync_trig=1)
     {
-        g_nPresetStoreAction = PRESET_ACTION_SET_TRISYNC;
+        g_nPresetStoreAction=PRESET_ACTION_SET_TRISYNC;
     }
-    ELSE IF (Preset_Mode_PTZF_CCU_trig = 1)
+    ELSE IF (Preset_Mode_PTZF_CCU_trig=1)
     {
-        g_nPresetStoreAction = PRESET_ACTION_SET_SCENE;
+        g_nPresetStoreAction=PRESET_ACTION_SET_SCENE;
     }
     ELSE
     {
-        g_nPresetStoreAction = PRESET_ACTION_SET;
+        g_nPresetStoreAction=PRESET_ACTION_SET;
     }
     CALL UpdatePresetModeFeedback();
-
-    // Use a separate function to handle the delayed startup logic
     WAIT(INITIAL_QUERY_DELAY_S * 100, Initial_System_Poll)
     {
         CALL DelayedInitialization();
